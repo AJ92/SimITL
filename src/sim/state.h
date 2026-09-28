@@ -57,6 +57,8 @@ namespace SimITL{
     float pTorque = 0.0f;
     // net torque of motor prop combo
     float netTorque = 0.0f;
+    // motor spin direction: +1 normal, -1 reversed (set by DShot spin direction commands)
+    float spinDirection = 1.0f;
 
     // low pass filtered prop wash
     LowPassFilter propWashLowPassFilter{};

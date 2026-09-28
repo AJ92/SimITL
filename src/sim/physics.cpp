@@ -271,6 +271,15 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
   }
 
   float Physics::propThrust(float rpm, float vel) {
+    // reverse rotation (e.g. DShot spin direction reversed) produces negative
+    // thrust: mirror the curve magnitude with |rpm| and apply the sign of rpm.
+    // Noise/RPM consumers clamp rpm themselves (maximum(rpm, 0)), so only
+    // thrust needs the negative sign.
+    const float spinDir = (rpm < 0.0f) ? -1.0f : 1.0f;
+    // props are less efficient in reverse (asymmetric airfoil), so scale down
+    const float reverseFactor = (rpm < 0.0f) ? 0.61f : 1.0f;
+    const float absRpm  = std::abs(rpm);
+
     // max thrust vs velocity:
     auto propF = mSimState->stateInit.propThrustFactor.x * vel * vel +
                  mSimState->stateInit.propThrustFactor.y * vel +
@@ -280,11 +289,12 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     const auto prop_a = mSimState->stateInit.propAFactor;
     propF = std::max(0.0f, propF);
 
-    // thrust vs rpm (and max thrust) 
+    // thrust vs rpm (and max thrust), computed on |rpm| so the curve is
+    // mirrored symmetrically for reverse rotation
     const auto b = (propF - prop_a * max_rpm * max_rpm ) / max_rpm;
-    const auto result = b * rpm + prop_a * rpm * rpm;
+    const auto result = b * absRpm + prop_a * absRpm * absRpm;
 
-    return std::max(result, 0.0f);
+    return spinDir * result * reverseFactor;
   }
 
   float Physics::propTorque(float rpm, float vel) {
@@ -399,7 +409,11 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       mSimState->motorsState[3].rpm
     };
 
-    vec4 rpmFactor    = maximum(motorRpm, 0.0f) / maxRpm;
+    // abs, so reverse spinning (negative rpm) motors still produce noise.
+    // floor at 0 is implied by abs itself.
+    vec4 rpmAbs = maximum(abs(motorRpm), 0.0f);
+
+    vec4 rpmFactor    = rpmAbs / maxRpm;
     vec4 rpmFactor2   = rpmFactor * rpmFactor;
     vec4 dmgFactor    = toVec4(state.propDamage) + 0.05f;
     vec4 rpmDmgFactor = dmgFactor * rpmFactor2;
@@ -443,13 +457,13 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     mSimState->frameHarmonicPhase1 = shiftedPhase(dt, state.frameHarmonic1Freq + randf() * 70.0f, mSimState->frameHarmonicPhase1);
     mSimState->frameHarmonicPhase2 = shiftedPhase(dt, state.frameHarmonic2Freq + randf() * 60.0f, mSimState->frameHarmonicPhase2);
 
-    vec4 rpmFactorHDec  = minimum(maximum(motorRpm, 0.0f) / (maxRpm * 0.15f), 1.0f);
+    vec4 rpmFactorHDec  = minimum(rpmAbs / (maxRpm * 0.15f), 1.0f);
     float rpmFactorH = sum(rpmFactorHDec) * 0.25f;
 
-    vec4 rpmFactorH1Inc  = minimum(maximum(motorRpm, 0.0f) / (maxRpm * 0.43f), 1.0f);
+    vec4 rpmFactorH1Inc  = minimum(rpmAbs / (maxRpm * 0.43f), 1.0f);
     float rpmFactorH1Inv = sum(1.0f - rpmFactorH1Inc) * 0.25f;
 
-    vec4 rpmFactorH2Inc  = minimum(maximum(motorRpm, 0.0f) / (maxRpm * 0.3f), 1.0f);
+    vec4 rpmFactorH2Inc  = minimum(rpmAbs / (maxRpm * 0.3f), 1.0f);
     float rpmFactorH2Inv =  sum(1.0f - rpmFactorH2Inc) * 0.25f;
 
     noise[0] += //frame harmonic 1
@@ -596,6 +610,12 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
         // 4. Feed the delayed PWM into the low-pass filter (which simulates inductive rise time)
         volts = motors[i].pwmLowPassFilter.update(delayed_pwm, dt, 100.0f) * vbat;
       }
+
+      // ESC spin direction (set via DShot spin direction commands): a reversed
+      // ESC drives the motor in the opposite direction = negative drive voltage.
+      // The motor model (back-EMF, friction, clamping) then handles the sign.
+      const float spinDir = (motors[i].spinDirection < 0.0f) ? -1.0f : 1.0f;
+      volts *= spinDir;
 
       // Add this right before `motorTorque()` is called
       float dynamic_I0 = I0 + (state.propDamage[i] * 2.0f); // 2 extra amps of friction if 100% damaged

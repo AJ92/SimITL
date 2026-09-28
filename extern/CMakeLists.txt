@@ -64,7 +64,7 @@ set(BETAFLIGHT_SOURCES
   drivers/timer_common.c
   drivers/motor.c
   drivers/bus.c
-  drivers/dshot.c
+  #drivers/dshot.c #replaced by betaflightext/src/main/drivers/dshot.c (SITL fake)
   drivers/serial.c
   #drivers/serial_tcp.c
   drivers/buf_writer.c
@@ -206,6 +206,8 @@ file(GLOB BETAFLIGHT_EXTENSIONS_SOURCES
 )
 
 set(BETAFLIGHT_EXTENSIONS_SOURCES ${BETAFLIGHT_EXTENSIONS_SOURCES} 
+  "${CMAKE_CURRENT_SOURCE_DIR}/betaflightext/src/main/drivers/dshot.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/betaflightext/src/main/drivers/dshot_command.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/betaflightext/src/main/drivers/pwm_output_fake.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/betaflightext/src/main/drivers/serial_ws.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/betaflightext/src/main/drivers/sound_beeper.c"

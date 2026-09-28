@@ -120,6 +120,19 @@ extern char* EEPROM_FILENAME;
 #define USE_MAX7456
 #define USE_PWM_OUTPUT
 
+// DShot support via a fake ESC driver in betaflightext/src/main/drivers
+// (see dshot-analysis.md). Header order: common_pre.h -> target.h -> common_post.h.
+// USE_DSHOT(*) must be defined here and the hardware-only variants undef'd,
+// otherwise common_post.h undefs USE_ESC_SENSOR* / USE_DSHOT_TELEMETRY* again.
+#define USE_DSHOT
+#define USE_DSHOT_TELEMETRY
+#define USE_DSHOT_TELEMETRY_STATS
+#undef USE_DSHOT_BITBANG
+#undef USE_DSHOT_DMAR
+#undef USE_ESC_SENSOR
+#undef USE_ESC_SENSOR_INFO
+#undef USE_ESC_SENSOR_TELEMETRY
+
 #define USE_RC_SMOOTHING_FILTER
 #define USE_BATTERY_VOLTAGE_SAG_COMPENSATION
 

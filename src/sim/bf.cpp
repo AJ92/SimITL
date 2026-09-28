@@ -140,6 +140,17 @@ namespace SimITL{
       updateGyroAcc(simState);
       updateGps(simState);
 
+      // feed simulated ESC telemetry (rpm/temp/voltage/current) into the fake DShot driver
+      // and the DShot spin direction commands into the sim
+      for (size_t i = 0; i < simState.motorsState.size(); i++) {
+        simitlDshotSetTelemetry((uint8_t)i,
+                                simState.motorsState[i].rpm,
+                                simState.motorsState[i].temp,
+                                simState.batteryState.batVoltageSag,
+                                simState.motorsState[i].current);
+        simState.motorsState[i].spinDirection = (float)BF::simitlDshotGetMotorDirection((uint8_t)i);
+      }
+
       if (BF::sleep_timer > 0) {
         BF::sleep_timer -= dt;
         BF::sleep_timer = std::max(int64_t(0), BF::sleep_timer);

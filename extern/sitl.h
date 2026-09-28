@@ -85,6 +85,12 @@ namespace SimITL{
 
       extern int16_t motorsPwm[MAX_SUPPORTED_MOTORS];
 
+      // fake DShot ESC telemetry feed (implemented in betaflightext/src/main/drivers/dshot.c)
+      void simitlDshotSetTelemetry(uint8_t index, float rpm, float tempDegC, float voltageV, float currentA);
+
+      // fake DShot motor spin direction: +1 normal, -1 reversed (implemented in betaflightext/src/main/drivers/dshot_command.c)
+      int simitlDshotGetMotorDirection(uint8_t index);
+
     } // end extern "C"
   }
 }

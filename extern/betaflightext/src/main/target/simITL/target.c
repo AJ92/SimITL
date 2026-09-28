@@ -513,5 +513,3 @@ int IO_GPIOPortIdx(IO_t io)
     }
     return (((size_t)IO_GPIO(io) - GPIOA_BASE) >> 10);
 }
-
-bool useDshotTelemetry = false;
