@@ -59,7 +59,8 @@ struct StateInit{
 
   float quadMass = 0.0f;
   Vec3F quadInvInertia {};
-  float maxVoltageSag = 0.0f;
+  // pack internal resistance in Ohms
+  float batInternalR = 0.020f;
   uint8_t quadBatCellCount = 1;
   //charged up capacity, can be lower or higher than quadBatCapacity
   float quadBatCapacityCharged  = 0.0f;

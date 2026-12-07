@@ -92,6 +92,10 @@ namespace SimITL{
     double amperage = 0.0f;
     // current mAh drawn from battery
     double mAhDrawn = 0.0f;
+
+    // filtered ohmic sag and slow electrochemical polarization sag (V)
+    float vSagFiltered  = 0.0f;
+    float vPolarization = 0.0f;
   };
 
   /**

@@ -57,7 +57,7 @@ struct PropellerConfig {
 
 /// Parameters loaded from a battery JSON config file.
 struct BatteryConfig {
-  float maxVoltageSag        = 1.3f;
+  float batInternalR         = 0.020f;
   int   cellCount            = 4;
   float capacityCharged      = 850.0f;
   float capacity             = 850.0f;
@@ -173,7 +173,7 @@ struct QuadConfig {
     s.propHarmonic2Amp = propeller.harmonic2Amp;
 
     // Battery
-    s.maxVoltageSag       = battery.maxVoltageSag;
+    s.batInternalR        = battery.batInternalR;
     s.quadBatCellCount    = static_cast<uint8_t>(battery.cellCount);
     s.quadBatCapacityCharged = battery.capacityCharged;
     s.quadBatCapacity     = battery.capacity;
@@ -249,7 +249,7 @@ struct QuadConfig {
 
     fmt::print("Battery:\n");
     fmt::print("  cells:            {}S\n", battery.cellCount);
-    fmt::print("  maxVoltageSag:    {} V\n", battery.maxVoltageSag);
+    fmt::print("  batInternalR:     {} Ohm\n", battery.batInternalR);
     fmt::print("  capacity:         {} mAh\n",
                static_cast<int>(battery.capacityCharged));
     fmt::print("  mass:             {} kg\n", battery.mass);
@@ -426,8 +426,8 @@ inline QuadConfig loadQuadConfig(const std::string& quadConfigPath) {
         (cfgRoot / "battery").string(), batName);
     auto bat = json::parseFile(batPath);
 
-    result.battery.maxVoltageSag   = static_cast<float>(
-        bat.get("maxVoltageSag").asNumber(1.3));
+    result.battery.batInternalR    = static_cast<float>(
+        bat.get("batInternalR").asNumber(0.020));
     result.battery.cellCount       = bat.get("batCellCount").asInt(4);
     result.battery.capacityCharged = static_cast<float>(
         bat.get("batCapacityCharged").asNumber(850.0));

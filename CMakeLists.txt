@@ -38,7 +38,11 @@ add_subdirectory(tools/simitl-tester)
 # enables playback of ghosts from pr0p
 add_subdirectory(tools/simitl-playback)
 
-install(TARGETS simitl-playback simitl-tester SimITL sitl simitlsharedmem
+# SimITL-replicator
+# headless dyno / trace runner for motor+propeller system identification
+add_subdirectory(tools/replicator)
+
+install(TARGETS simitl-replicator simitl-playback simitl-tester SimITL sitl simitlsharedmem
         RUNTIME DESTINATION bin           COMPONENT Runtime
         LIBRARY DESTINATION bin           COMPONENT Runtime
         ARCHIVE DESTINATION lib/simitl    COMPONENT Development)

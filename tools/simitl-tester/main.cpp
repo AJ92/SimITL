@@ -80,7 +80,7 @@ void initStateDefaults(StateInit& s)
   s.quadMotorPos[3] = { -0.067175f, 0.005f,  0.067175f };
 
   // Battery
-  s.maxVoltageSag          = 1.4f;
+  s.batInternalR           = 0.015f;
   s.quadBatCellCount       = 4;
   s.quadBatCapacityCharged = 1305.0f;
   s.quadBatCapacity        = 1300.0f;

@@ -45,6 +45,8 @@ namespace SimITL{
     mSimState->batteryState.batVoltage = 0.1f;
     mSimState->batteryState.batVoltageSag = 0.1f;
     mSimState->batteryState.batCapacity = mSimState->stateInit.quadBatCapacityCharged;
+    mSimState->batteryState.vSagFiltered = 0.0f;
+    mSimState->batteryState.vPolarization = 0.0f;
 
     for (auto i = 0u; i < 4; i++) {
       mSimState->motorsState[i].position[0] = mSimState->stateInit.quadMotorPos[i].x;
@@ -292,7 +294,12 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     // thrust vs rpm (and max thrust), computed on |rpm| so the curve is
     // mirrored symmetrically for reverse rotation
     const auto b = (propF - prop_a * max_rpm * max_rpm ) / max_rpm;
-    const auto result = b * absRpm + prop_a * absRpm * absRpm;
+    auto result = b * absRpm + prop_a * absRpm * absRpm;
+    // Prevent phantom thrust in either spin direction (forward or bidirectional DShot reverse)
+    // when high-speed unloading pushes |rpm| above max_rpm after propF has dropped to zero.
+    if (propF <= 0.0f && result > 0.0f) {
+      result = 0.0f;
+    }
 
     return spinDir * result * reverseFactor;
   }
@@ -306,42 +313,42 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     mSimState->batteryState.batVoltage = mBatVoltageCurve.sample(1.0f - (mSimState->batteryState.batCapacity / batCapacityFull)) * mSimState->stateInit.quadBatCellCount;
     mSimState->batteryState.batVoltage = std::max(mSimState->batteryState.batVoltage, 0.1f);
 
-    float pwmSum = 0.0f;
-    float rpmSum = 0.0f;
-    for(int i = 0; i < 4; i++){
-      pwmSum += mSimState->motorsState[i].pwm;
-      rpmSum += mSimState->motorsState[i].rpm;
-    }
-    
-    const float powerFactor = std::max(0.0f, pwmSum / 4.0f);
-    const float powerFactor2 = powerFactor * powerFactor;
-    const float chargeFactorInv = 1.0f - (static_cast<float>(mSimState->batteryState.batCapacity) / 
-                                  std::max(mSimState->stateInit.quadBatCapacityCharged, 1.0f));
-  
-    float vSag = mSimState->stateInit.maxVoltageSag * powerFactor2 + // power dependency
-                 (mSimState->stateInit.maxVoltageSag * chargeFactorInv * chargeFactorInv * powerFactor2); // charge state dependency
-
-    // actual vbat - sag - fuluctuations
-    mSimState->batteryState.batVoltageSag = mSimState->batteryState.batVoltage - vSag - std::abs(randf() * 0.01f);
-    mSimState->batteryState.batVoltageSag = clamp(mSimState->batteryState.batVoltageSag, 0.0f, 100.0f);
-    
     float batteryCurrent = 0.0f;
-
-    for(int i = 0; i < 4; i++)
-    {
-        const float phaseCurrent = std::abs(mSimState->motorsState[i].current);
-        const float duty = clamp(mSimState->motorsState[i].pwm, 0.0f, 1.0f);
-
-        batteryCurrent += phaseCurrent * duty;
+    for(int i = 0; i < 4; i++){
+      const float duty = clamp(mSimState->motorsState[i].pwm, 0.0f, 1.0f);
+      batteryCurrent += std::abs(mSimState->motorsState[i].current) * duty;
     }
 
     // minimum consumption of ~ 5W + random fluctuation of 0.5W
-    const float mAMin = (5.0 + randf() * 0.25) / std::max(mSimState->batteryState.batVoltageSag, 0.01f);
-    batteryCurrent = std::max(batteryCurrent, mAMin );
+    const float prevVbat = std::max(mSimState->batteryState.batVoltageSag, 0.01f);
+    const float mAMin = (5.0f + randf() * 0.25f) / prevVbat;
+    batteryCurrent = std::max(batteryCurrent, mAMin);
 
+    const float chargeFactorInv = 1.0f - (static_cast<float>(mSimState->batteryState.batCapacity) /
+                                  std::max(mSimState->stateInit.quadBatCapacityCharged, 1.0f));
 
-    // 1W = 1V * 1A
-    // P = I * V
+    // Physical LiPo resistance model: instantaneous ohmic R0 (70%) + slow 1-RC polarization R1 (30%).
+    // Effective IR stays nearly flat across most of the pack and rises near empty.
+    const float batR = std::max(0.0f, mSimState->stateInit.batInternalR);
+    const float dod = clamp(chargeFactorInv, 0.0f, 1.2f);
+    const float rEff = batR * (1.0f + 0.8f * dod * dod * dod);
+
+    const float vOhmicTarget = batteryCurrent * (rEff * 0.70f);
+    const float vPolTarget   = batteryCurrent * (rEff * 0.30f);
+
+    const float fdt = std::max(0.0f, static_cast<float>(dt));
+    // ~40 Hz LPF on ohmic sag prevents 1-tick algebraic oscillation between vbatSag and motor current.
+    const float alphaFast = 1.0f - std::exp(-fdt * (2.0f * static_cast<float>(M_PI) * 40.0f));
+    const float alphaSlow = 1.0f - std::exp(-fdt / 1.5f);
+
+    mSimState->batteryState.vSagFiltered  += (vOhmicTarget - mSimState->batteryState.vSagFiltered)  * alphaFast;
+    mSimState->batteryState.vPolarization += (vPolTarget   - mSimState->batteryState.vPolarization) * alphaSlow;
+
+    const float vSag = mSimState->batteryState.vSagFiltered + mSimState->batteryState.vPolarization;
+
+    // actual vbat - sag - fluctuations
+    mSimState->batteryState.batVoltageSag = mSimState->batteryState.batVoltage - vSag - std::abs(randf() * 0.01f);
+    mSimState->batteryState.batVoltageSag = clamp(mSimState->batteryState.batVoltageSag, 0.0f, 100.0f);
 
     // milliAmpSeconds * 3600 / 1000
     mSimState->batteryState.amperage = batteryCurrent;
@@ -628,10 +635,24 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       const auto netTorque = mTorque - pTorque;
 
       const auto domega = netTorque / std::max(mSimState->stateInit.propInertia, 0.00000001f);
-      const auto drpm = (domega * dt) * 60.0f / (2.0f * float(M_PI));
+      float drpm = (domega * dt) * 60.0f / (2.0f * float(M_PI));
 
-      const auto maxdrpm = fabsf(volts * kV - rpm);
-      rpm += clamp(drpm, -maxdrpm, maxdrpm);
+      // Prevent explicit-Euler overshoot past no-load speed when moving toward it,
+      // without trapping loaded deceleration at volts * kV.
+      const float noLoadErr = volts * kV - rpm;
+      if (drpm > 0.0f && noLoadErr > 0.0f && drpm > noLoadErr) {
+        drpm = noLoadErr;
+      } else if (drpm < 0.0f && noLoadErr < 0.0f && drpm < noLoadErr) {
+        drpm = noLoadErr;
+      }
+      if (volts == 0.0f) {
+        if (rpm > 0.0f && rpm + drpm < 0.0f) {
+          drpm = -rpm;
+        } else if (rpm < 0.0f && rpm + drpm > 0.0f) {
+          drpm = -rpm;
+        }
+      }
+      rpm += drpm;
 
       if((motors[i].status & MotorStatus::MotorBurnedOut) != 0){
         rpm = 0.0f;
@@ -884,6 +905,8 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
 
   void Physics::repair(){
     mSimState->batteryState.batCapacity = mSimState->stateInit.quadBatCapacityCharged;
+    mSimState->batteryState.vSagFiltered = 0.0f;
+    mSimState->batteryState.vPolarization = 0.0f;
     for(int i = 0; i < 4; i++){
       mSimState->motorsState[i].temp = mSimState->stateInit.ambientTemp;
       mSimState->motorsState[i].status = MotorStatus::MotorNone;

@@ -1,2 +1,5 @@
 build/
 .vscode/
+tools/simitl-playback/__pycache__/
+tools/replicator/__pycache__
+tools/replicator/output
