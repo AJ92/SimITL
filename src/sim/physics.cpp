@@ -54,6 +54,74 @@ namespace SimITL{
       mSimState->motorsState[i].position[2] = mSimState->stateInit.quadMotorPos[i].z;
       mSimState->motorsState[i].temp        = mSimState->stateInit.ambientTemp;
     }
+
+    initRotorAeroParams();
+  }
+
+  void Physics::initRotorAeroParams() {
+    float armRadiusSum = 0.0f;
+    for (int i = 0; i < 4; i++) {
+      const float xi = mSimState->stateInit.quadMotorPos[i].x;
+      const float zi = mSimState->stateInit.quadMotorPos[i].z;
+      armRadiusSum += std::sqrt(xi * xi + zi * zi);
+    }
+
+    constexpr float kInchToMeter = 0.0254f;
+    const float diamInch = mSimState->stateInit.propDiameter;
+    mPropRadius = (diamInch > 0.0f)
+        ? clamp(diamInch * kInchToMeter * 0.5f, 0.015f, 0.25f)
+        : 0.06f;
+    mPropDiskArea = static_cast<float>(M_PI) * mPropRadius * mPropRadius;
+    mMotorArmRadiusXZ = std::max(armRadiusSum * 0.25f, 0.01f);
+
+    const float staticMaxThrust = std::max(0.0f, mSimState->stateInit.propThrustFactor.z);
+    mMaxInducedVel = std::sqrt(staticMaxThrust / std::max(2.0f * AIR_RHO * mPropDiskArea, 1e-6f));
+  }
+
+  float Physics::propInducedVel(float rpm) const {
+    const float maxRpm = std::max(mSimState->stateInit.propMaxRpm, 1.0f);
+    return mMaxInducedVel * (std::abs(rpm) / maxRpm);
+  }
+
+  float Physics::motorWakeInflow(int motorIndex, const vec3& localVPerp, float vPerpSpeed, float avgInducedVel) const {
+    if (vPerpSpeed <= 0.5f || avgInducedVel <= 0.01f) {
+      return 0.0f;
+    }
+    const float invSpeed = 1.0f / vPerpSpeed;
+    const float dirX = localVPerp[0] * invSpeed;
+    const float dirZ = localVPerp[2] * invSpeed;
+
+    const auto& pos = mSimState->stateInit.quadMotorPos[motorIndex];
+    // Positive = leading motor (clean air); negative = trailing motor (in leading wake)
+    const float alongFlow = clamp((pos.x * dirX + pos.z * dirZ) / mMotorArmRadiusXZ, -1.0f, 1.0f);
+    if (alongFlow >= 0.0f) {
+      return 0.0f;
+    }
+
+    const float rearFraction = -alongFlow;
+    const float wakeSweep = vPerpSpeed / (vPerpSpeed + 6.0f);
+    return 0.25f * wakeSweep * rearFraction * avgInducedVel;
+  }
+
+  float Physics::propWindmillDrag(float rpm, float signedInflow) const {
+    // Only active when air flows opposite to the prop's thrust axis (signedInflow < 0).
+    if (signedInflow >= 0.0f) {
+      return 0.0f;
+    }
+    const float vUp = -signedInflow;
+    const float omega = std::abs(rpm) * (2.0f * static_cast<float>(M_PI) / 60.0f);
+    const float tipSpeedRatio = (omega * mPropRadius) / (vUp + 0.5f);
+    // Stopped prop: blade planform drag (~0.15). Actively spinning/braking prop: windmill-brake state (up to ~0.70).
+    const float cdDisk = 0.15f + 0.55f * (tipSpeedRatio / (tipSpeedRatio + 1.0f));
+    return 0.5f * AIR_RHO * vUp * vUp * mPropDiskArea * cdDisk;
+  }
+
+  vec3 Physics::propHorizontalDrag(float rpm, const vec3& vPerp) const {
+    // In-plane rotor H-force (ram drag + advancing/retreating blade profile drag): F_H = -C_H * rho * A * v_i * v_perp
+    constexpr float kHForceCoeff = 0.40f;
+    const float vi = propInducedVel(rpm);
+    const float dragGain = kHForceCoeff * AIR_RHO * mPropDiskArea * vi;
+    return vPerp * (-dragGain);
   }
 
   void Physics::updateState(const StateInput& state){
@@ -319,10 +387,12 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       batteryCurrent += std::abs(mSimState->motorsState[i].current) * duty;
     }
 
-    // minimum consumption of ~ 5W + random fluctuation of 0.5W
-    const float prevVbat = std::max(mSimState->batteryState.batVoltageSag, 0.01f);
-    const float mAMin = (5.0f + randf() * 0.25f) / prevVbat;
-    batteryCurrent = std::max(batteryCurrent, mAMin);
+    // Continuous avionics + VTX + ESC quiescent draw (~12W armed, ~5W disarmed) + small fluctuation.
+    // Additive on top of motor current (FC/VTX/RX/ESC losses remain active while flying).
+    const float prevVbat = std::max(mSimState->batteryState.batVoltageSag, 1.0f);
+    const float baseWatts = mSimState->armed ? 12.0f : 5.0f;
+    const float avionicsCurrent = (baseWatts + randf() * 0.25f) / prevVbat;
+    batteryCurrent += avionicsCurrent;
 
     const float chargeFactorInv = 1.0f - (static_cast<float>(mSimState->batteryState.batCapacity) /
                                   std::max(mSimState->stateInit.quadBatCapacityCharged, 1.0f));
@@ -530,7 +600,17 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
 
     vec3 linVel;
     copy(linVel, state.linearVelocity);
-    const auto vel = std::max(0.0f, dot(linVel, up));
+    const float axialVel = dot(linVel, up);
+    const vec3 vPerp = linVel - up * axialVel;
+    const vec3 localVPerp = xform_inv(rotation, vPerp);
+    const float vPerpSpeed = length(vPerp);
+
+    // Mean induced velocity across all 4 rotors for trailing-motor wake obscuration
+    float avgInducedVel = 0.0f;
+    for (int i = 0; i < 4; i++) {
+      avgInducedVel += propInducedVel(motors[i].rpm);
+    }
+    avgInducedVel *= 0.25f;
 
     const auto ambientTemp = mSimState->stateInit.ambientTemp;
     // prevent div by 0 
@@ -627,11 +707,29 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       // Add this right before `motorTorque()` is called
       float dynamic_I0 = I0 + (state.propDamage[i] * 2.0f); // 2 extra amps of friction if 100% damaged
       const auto mTorque = motorTorque(volts, rpm, kV, R, dynamic_I0) * motorDamageEffect;
-      auto current       = motorCurrent(mTorque, kV);
+      // Electrical phase current includes no-load loss (I0); mTorque already subtracted dynamic_I0.
+      auto current = (std::abs(volts) < 1e-4f && std::abs(rpm) <= 1.0f)
+          ? 0.0f
+          : (volts - rpm / std::max(kV, 0.0001f)) / std::max(R, 0.0001f);
+
+      // Per-motor effective axial inflow (positive = normal climb/forward inflow, negative = windmill descent).
+      // Mirrors cleanly for bidirectional DShot reverse spin (rpm < 0).
+      const float inflowDir = (rpm < 0.0f) ? -1.0f : 1.0f;
+      const float signedInflow = inflowDir * axialVel;
+      const float wakeInflow = motorWakeInflow(i, localVPerp, vPerpSpeed, avgInducedVel);
+      const float velMotor = std::max(0.0f, signedInflow) + wakeInflow;
+
+      // Upward flow through the disk (windmill state) slightly unloads aerodynamic drag torque on the motor.
+      float windmillUnload = 1.0f;
+      if (signedInflow < 0.0f) {
+        const float vUp = -signedInflow;
+        const float vi = propInducedVel(rpm);
+        windmillUnload = clamp(1.0f - 0.35f * (vUp / (vUp + vi + 2.0f)), 0.5f, 1.0f);
+      }
 
       // The aerodynamic drag (torque) drops much less than thrust when a prop is damaged.
       float torqueHealthFactor = 1.0f - (state.propDamage[i] * 0.5f);   
-      const auto pTorque = propTorque(rpm, vel) * torqueHealthFactor;
+      const auto pTorque = propTorque(rpm, velMotor) * torqueHealthFactor * windmillUnload;
       const auto netTorque = mTorque - pTorque;
 
       const auto domega = netTorque / std::max(mSimState->stateInit.propInertia, 0.00000001f);
@@ -660,7 +758,7 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       }
 
       float currentAbs = std::abs(current);
-      float thrust = propThrust(rpm, vel) * propHealthFactor * groundEffect * propwashEffect * propDamageEffect;
+      float thrust = propThrust(rpm, velMotor) * propHealthFactor * groundEffect * propwashEffect * propDamageEffect;
 
       // 1. HEAT GENERATION FIX
       // Only ~35% of the system ESR (motorR) is inside the copper stator. 
@@ -754,9 +852,21 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     vec3 dragLinear = dragDir * areaLinear;
     total_force = total_force - dragLinear;
 
-    // motors:
+    // motors: thrust + in-plane rotor H-force + negative-inflow windmill brake drag
+    const vec3 upAxis = get_axis(rotation, 1);
+    const float axialVel = dot(linearVelocity, upAxis);
+    const vec3 vPerp = linearVelocity - upAxis * axialVel;
+
+    std::array<vec3, 4> motorAeroForces;
     for (auto i = 0u; i < 4; i++) {
-      total_force = total_force + xform(rotation, vec3{0, motors[i].thrust, 0});
+      const float healthScale = 1.0f - (state.propDamage[i] * 0.5f);
+      const float inflowDir = (motors[i].rpm < 0.0f) ? -1.0f : 1.0f;
+      const float windmillDrag = propWindmillDrag(motors[i].rpm, inflowDir * axialVel) * healthScale;
+      const vec3 axialForce = upAxis * (motors[i].thrust + inflowDir * windmillDrag);
+      const vec3 hForce = propHorizontalDrag(motors[i].rpm, vPerp) * healthScale;
+
+      motorAeroForces[i] = axialForce + hForce;
+      total_force = total_force + motorAeroForces[i];
     }
 
     acceleration = total_force / std::max(mSimState->stateInit.quadMass, 0.001f);
@@ -830,9 +940,8 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     total_moment = total_moment + xform(rotation, local_aero_torque);
 
     for (auto i = 0u; i < 4; i++) {
-      auto force = xform(rotation, {0, motors[i].thrust, 0});
       auto rad = xform(rotation, motors[i].position);
-      total_moment = total_moment + cross(rad, force);
+      total_moment = total_moment + cross(rad, motorAeroForces[i]);
     }
 
     vec3 angularVelocity;

@@ -59,6 +59,7 @@ void initStateDefaults(StateInit& s)
 
   // Propeller
   s.propBladeCount   = 3;
+  s.propDiameter     = 5.0f;
   s.propMaxRpm       = 36000.0f;
   s.propAFactor      = 3.5e-9f;
   s.propTorqueFactor = 0.0087f;

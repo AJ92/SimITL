@@ -122,7 +122,8 @@ def extrapolate_bundle(
     m0 = target.motor
     p0 = target.prop
     b0 = target.battery
-    d_in, pit_in_name, _ = _parse_prop(str(p0["name"]))
+    d_in_name, pit_in_name, _ = _parse_prop(str(p0["name"]))
+    d_in = float(p0["propDiameter"]) if p0.get("propDiameter") else d_in_name
     pit_in = float(p0["propPitch"]) if p0.get("propPitch") else pit_in_name
     sd, _ = _parse_stator(str(m0["name"]))
     r_prop = (d_in * 0.0254) / 2.0
@@ -176,6 +177,7 @@ def extrapolate_bundle(
     }
 
     prop_updates: dict = {
+        "propDiameter": round(d_in, 2),
         "propPitch": round(pit_in, 2),
         "propMaxRpm": new_max_rpm,
         "propAFactor": float(f"{kt_dim:.4e}"),

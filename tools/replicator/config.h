@@ -25,6 +25,7 @@ struct MotorConfig {
 
 struct PropellerConfig {
   int bladeCount = 3;
+  float diameter = 5.0f;
   float maxRpm = 36000.0f;
   float aFactor = 6.25e-9f;
   float torqueFactor = 0.009f;
@@ -105,6 +106,7 @@ struct QuadConfig {
     s.motorMaxT = motor.maxT;
 
     s.propBladeCount = static_cast<uint8_t>(propeller.bladeCount);
+    s.propDiameter = propeller.diameter;
     s.propMaxRpm = propeller.maxRpm;
     s.propAFactor = propeller.aFactor;
     s.propTorqueFactor = propeller.torqueFactor;
@@ -210,6 +212,7 @@ inline QuadConfig loadQuadConfig(const std::string& quadConfigPath) {
   if (!propName.empty()) {
     auto prop = json::parseFile(cfg_detail::findConfigByName((cfgRoot / "propeller").string(), propName));
     result.propeller.bladeCount = prop.get("bladeCount").asInt(3);
+    result.propeller.diameter = static_cast<float>(prop.get("propDiameter").asNumber(5.0));
     result.propeller.maxRpm = static_cast<float>(prop.get("propMaxRpm").asNumber(36000.0));
     result.propeller.aFactor = static_cast<float>(prop.get("propAFactor").asNumber(6.25e-9));
     result.propeller.torqueFactor = static_cast<float>(prop.get("propTorqueFactor").asNumber(0.009));

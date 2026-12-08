@@ -111,3 +111,29 @@ simitl-replicator.exe --config path\to\quad.json --out dyno.csv
 # Replay a recorded (time_s,throttle[,vbat]) trace:
 simitl-replicator.exe --config path\to\quad.json --trace trace.csv --single-motor --no-variance --out replay.csv
 ```
+
+### 4. Verify Rotor Aerodynamics & 8 kHz Performance (`test_rotor_aero.py`)
+
+Runs closed-loop Betaflight SITL regression tests directly against the compiled `libSimITL.dll` / `libSimITL.so` (using a temporary EEPROM copy so the repo stays clean):
+
+```powershell
+python D:\Code\kwad\simflight\tools\replicator\test_rotor_aero.py
+```
+
+Optional flags:
+- `--lib <path>` — override path to `libSimITL.dll` (Windows) or `libSimITL.so` (Linux)
+- `--eeprom <path>` — override seed Betaflight EEPROM `.bin`
+
+What it verifies (5.1" 6S 620 g reference quad) and expected values:
+- **Horizontal Prop Drag (Rotor H-Force, 20 m/s lateral slide):**
+  - Idle (~2,070 RPM): `F_lat ≈ 4.7 N` (expected `4.0–5.5 N` — preserves zero-throttle freestyle float)
+  - Mid (~17,700 RPM): `F_lat ≈ 11.2 N` (`> 2×` idle — noticeable cornering bite)
+  - High (~24,800 RPM): `F_lat ≈ 14.5 N` (`~3×` idle, ~2.3 g lateral grip)
+- **Negative-Inflow Windmill Brake Drag (−15 m/s vertical drop):**
+  - Disarmed / stopped props (`0 RPM`): `F_drag ≈ 5.5 N` (expected `5.0–6.2 N`, frame + blade planform)
+  - Armed idle (~2,000 RPM): `F_drag ≈ 7.4 N` (`+1.8 N` windmill-brake drag over stopped props)
+  - Armed low (~9,500 RPM): `F_drag ≈ 8.1 N` (approaching full disk windmill-brake plateau)
+- **Trailing-Motor Wake Obscuration (20 m/s forward slide, closed-loop Betaflight PID):**
+  - Rear motors (`M0, M2`) spin **`+1,700 RPM` (`+10%`)** faster than front motors (`M1, M3`) to hold attitude (expected `+5%` to `+16%`)
+- **8 kHz Throughput Benchmark (80,000 steps = 10 s sim):**
+  - Typically **~40× real-time** (`~3 µs/step`, checked `> 15× real-time`)

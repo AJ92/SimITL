@@ -64,6 +64,13 @@ namespace SimITL{
       float propThrust(float rpm, float vel);
       float propTorque(float rpm, float vel);
 
+      // Derived rotor aerodynamics (no heap allocs, precomputed from StateInit)
+      void initRotorAeroParams();
+      float propInducedVel(float rpm) const;
+      float motorWakeInflow(int motorIndex, const vec3& localVPerp, float vPerpSpeed, float avgInducedVel) const;
+      float propWindmillDrag(float rpm, float signedInflow) const;
+      vec3  propHorizontalDrag(float rpm, const vec3& vPerp) const;
+
       void updateBat(double dt);
       float shiftedPhase(const double dt, float hz, float phase);
       mat3 motorNoise(const double dt, MotorState& motorState);
@@ -83,6 +90,12 @@ namespace SimITL{
       void reset();
 
       SimState* mSimState = nullptr;
+
+      // Cached rotor geometry derived once in initState() from quadMotorPos & propThrustFactor
+      float mPropRadius       = 0.06f;
+      float mPropDiskArea     = 0.0113f;
+      float mMaxInducedVel    = 25.0f;
+      float mMotorArmRadiusXZ = 0.095f;
 
       SampleCurve mBatVoltageCurve{{
         {-0.06, 4.4  }, //allows overcharge

@@ -46,6 +46,7 @@ struct StateInit{
   float motorMaxT  = 0.0f; // max temp in C when motor windings short out
 
   uint8_t propBladeCount = 0U;
+  float propDiameter = 5.0f; // propeller diameter in inches
   float propMaxRpm = 0.0f;
   float propAFactor = 0.0f;
   float propTorqueFactor = 0.0f;

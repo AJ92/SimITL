@@ -45,6 +45,7 @@ struct MotorConfig {
 /// Parameters loaded from a propeller JSON config file.
 struct PropellerConfig {
   int    bladeCount       = 3;
+  float  diameter         = 5.0f;     ///< propeller diameter in inches
   float  maxRpm           = 36000.0f;
   float  aFactor          = 6.25e-9f;
   float  torqueFactor     = 0.009f;
@@ -164,6 +165,7 @@ struct QuadConfig {
 
     // Propeller
     s.propBladeCount   = static_cast<uint8_t>(propeller.bladeCount);
+    s.propDiameter     = propeller.diameter;
     s.propMaxRpm       = propeller.maxRpm;
     s.propAFactor      = propeller.aFactor;
     s.propTorqueFactor = propeller.torqueFactor;
@@ -402,6 +404,8 @@ inline QuadConfig loadQuadConfig(const std::string& quadConfigPath) {
     auto prop = json::parseFile(propPath);
 
     result.propeller.bladeCount   = prop.get("bladeCount").asInt(3);
+    result.propeller.diameter     = static_cast<float>(
+        prop.get("propDiameter").asNumber(5.0));
     result.propeller.maxRpm       = static_cast<float>(
         prop.get("propMaxRpm").asNumber(36000.0));
     result.propeller.aFactor      = static_cast<float>(

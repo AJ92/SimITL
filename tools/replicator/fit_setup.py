@@ -760,7 +760,11 @@ def main() -> None:
             kv_diag["bound_low"] = round(kv_bounds[0], 1)
             kv_diag["bound_high"] = round(kv_bounds[1], 1)
 
-    prop_diam_in = args.prop_inch if args.prop_inch is not None else _parse_prop_diameter_inch(str(bundle.prop.get("name", "")))
+    prop_diam_in = (
+        args.prop_inch
+        if args.prop_inch is not None
+        else (float(bundle.prop["propDiameter"]) if bundle.prop.get("propDiameter") else _parse_prop_diameter_inch(str(bundle.prop.get("name", ""))))
+    )
     est_cscale, curr_diag = _estimate_current_scale(trace, seg, anchor_kv, prop_diam_in)
     if str(args.current_scale).strip().lower() == "auto":
         applied_cscale = est_cscale
@@ -829,6 +833,7 @@ def main() -> None:
         prop_thrust_vec["y"] = round(float(prop_thrust_vec["y"]) * z_scale * rpm_ratio, 4)
     prop_thrust_vec["z"] = round(fitted_p.prop_thrust_z, 4)
     prop_updates = {
+        "propDiameter": round(float(prop_diam_in), 2),
         "propMaxRpm": round(fitted_p.prop_max_rpm, 1),
         "propAFactor": float(f"{fitted_p.prop_a_factor:.6e}"),
         "propTorqueFactor": round(fitted_p.prop_torque_factor, 6),
@@ -898,6 +903,7 @@ def main() -> None:
             "motorKV": {"before": init_p.motor_kv, "after": motor_updates["motorKV"]},
             "motorR": {"before": init_p.motor_r, "after": motor_updates["motorR"]},
             "motorI0": {"before": init_p.motor_i0, "after": motor_updates["motorI0"]},
+            "propDiameter": {"before": bundle.prop.get("propDiameter"), "after": prop_updates.get("propDiameter")},
             "propPitch": {"before": bundle.prop.get("propPitch"), "after": prop_updates.get("propPitch")},
             "propMaxRpm": {"before": init_p.prop_max_rpm, "after": prop_updates["propMaxRpm"]},
             "propAFactor": {"before": init_p.prop_a_factor, "after": prop_updates["propAFactor"]},
