@@ -7,6 +7,7 @@ parameter fitting runs in milliseconds with zero drift from the C++ engine.
 from __future__ import annotations
 
 import math
+from collections import deque
 from dataclasses import dataclass
 from typing import Tuple
 import numpy as np
@@ -68,11 +69,13 @@ def simulate_motor_trace(
     inv_inertia = 1.0 / max(params.prop_inertia, 1e-8)
     rad_to_rpm = 60.0 / (2.0 * math.pi)
 
-    lpf_hz = 500.0 if open_loop else 100.0
+    lpf_hz = 500.0 if open_loop else 1000.0
     two_pi_fc = 2.0 * math.pi * lpf_hz
+    esc_delay_s = 0.0003
 
     rpm = 0.0
     pwm_lpf = 0.0
+    pwm_history: deque[float] = deque()
 
     # Precompute dt array
     dts = np.empty(n, dtype=np.float64)
@@ -92,8 +95,19 @@ def simulate_motor_trace(
         if vb < 1.0:
             vb = 1.0
 
+        if open_loop:
+            u_in = u
+        else:
+            pwm_history.append(u)
+            delay_samples = int(esc_delay_s / max(dt, 1e-6))
+            if delay_samples < 1:
+                delay_samples = 1
+            u_in = u
+            while len(pwm_history) > delay_samples:
+                u_in = pwm_history.popleft()
+
         epow = 1.0 - math.exp(-dt * two_pi_fc)
-        pwm_lpf += (u - pwm_lpf) * epow
+        pwm_lpf += (u_in - pwm_lpf) * epow
         volts = pwm_lpf * vb
 
         back_emf = rpm / kv
