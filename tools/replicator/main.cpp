@@ -126,13 +126,20 @@ void printUsage() {
   fmt::print(
       "Usage: simitl-replicator --config <quad.json> --out <out.csv> [options]\n"
       "Options:\n"
-      "  --config <path>    Path to Pr0Drone quad config JSON (required)\n"
-      "  --out <path>       Output CSV path (required)\n"
-      "  --trace <path>     Optional input CSV (time_s,throttle[,vbat]); default runs 12.6s SYS_ID\n"
-      "  --single-motor     Drive motor 0 only (default drives all 4 motors like Dyno.cs)\n"
-      "  --no-variance      Ignore frame motorVariance (use nominal motorKV)\n"
-      "  --closed-loop      Use closed-loop ESC delay/LPF (openLoop=0) instead of openLoop=1\n"
-      "  -h, --help         Show this help\n");
+      "  --config <path>       Path to Pr0Drone quad config JSON (required)\n"
+      "  --out <path>          Output CSV path (required)\n"
+      "  --trace <path>        Optional input CSV (time_s,throttle[,vbat]); default runs 12.6s SYS_ID\n"
+      "  --noise-sweep         Run 0..100% stepped throttle sweep at 2 kHz and output SimITL gyro noise\n"
+      "  --discharge           Run continuous full-to-empty battery & thermal endurance test\n"
+      "  --throttle <0..1>     Constant throttle for --discharge (default: 1.0)\n"
+      "  --airspeed <m/s>      Forward airspeed for --discharge cooling/inflow (default: 0.0)\n"
+      "  --pitch-deg <deg>     Forward pitch angle for --discharge when airspeed > 0 (default: 55.0)\n"
+      "  --max-time <sec>      Max simulation duration for --discharge (default: 600.0)\n"
+      "  --cutoff-vcell <V>    Stop --discharge below this sagged cell voltage (default: 2.75)\n"
+      "  --single-motor        Drive motor 0 only (default drives all 4 motors like Dyno.cs)\n"
+      "  --no-variance         Ignore frame motorVariance (use nominal motorKV)\n"
+      "  --closed-loop         Use closed-loop ESC delay/LPF (openLoop=0) instead of openLoop=1\n"
+      "  -h, --help            Show this help\n");
 }
 
 } // namespace
@@ -144,6 +151,13 @@ int main(int argc, char** argv) {
   bool singleMotor = false;
   bool applyVariance = true;
   bool closedLoop = false;
+  bool noiseSweep = false;
+  bool dischargeMode = false;
+  float dischargeThrottle = 1.0f;
+  float dischargeAirspeed = 0.0f;
+  float dischargePitchDeg = 55.0f;
+  double dischargeMaxTime = 600.0;
+  float dischargeCutoffVCell = 2.75f;
 
   for (int i = 1; i < argc; i++) {
     std::string arg = argv[i];
@@ -156,6 +170,20 @@ int main(int argc, char** argv) {
       outPath = argv[++i];
     } else if (arg == "--trace" && i + 1 < argc) {
       tracePath = argv[++i];
+    } else if (arg == "--noise-sweep") {
+      noiseSweep = true;
+    } else if (arg == "--discharge") {
+      dischargeMode = true;
+    } else if (arg == "--throttle" && i + 1 < argc) {
+      dischargeThrottle = static_cast<float>(std::atof(argv[++i]));
+    } else if (arg == "--airspeed" && i + 1 < argc) {
+      dischargeAirspeed = static_cast<float>(std::atof(argv[++i]));
+    } else if (arg == "--pitch-deg" && i + 1 < argc) {
+      dischargePitchDeg = static_cast<float>(std::atof(argv[++i]));
+    } else if (arg == "--max-time" && i + 1 < argc) {
+      dischargeMaxTime = std::atof(argv[++i]);
+    } else if (arg == "--cutoff-vcell" && i + 1 < argc) {
+      dischargeCutoffVCell = static_cast<float>(std::atof(argv[++i]));
     } else if (arg == "--single-motor") {
       singleMotor = true;
     } else if (arg == "--no-variance") {
@@ -190,12 +218,146 @@ int main(int argc, char** argv) {
     input.rotation[0] = {1.0f, 0.0f, 0.0f};
     input.rotation[1] = {0.0f, 1.0f, 0.0f};
     input.rotation[2] = {0.0f, 0.0f, 1.0f};
-    input.openLoop = closedLoop ? 0 : 1;
+    input.openLoop = (closedLoop || noiseSweep) ? 0 : 1;
     physics.updateState(input);
     simState.armed = true;
 
     // Prime battery voltage from curve before first step
     physics.updatePhysics(0.001);
+
+    if (noiseSweep) {
+      // 21 throttle plateaus (0%..100% in 5% steps), 2000 Hz sample rate (Nyquist = 1000 Hz).
+      // Each plateau settles for 80 ms, then records 256 samples (128 ms -> 7.8125 Hz FFT bin width).
+      constexpr double dt = 0.0005;
+      constexpr int nBins = 21;
+      constexpr int settleSteps = 160; // 80 ms
+      constexpr int recordSteps = 256; // 128 ms
+      constexpr float kRad2Deg = 180.0f / static_cast<float>(kPi);
+
+      std::ofstream out(outPath);
+      if (!out) throw std::runtime_error("Cannot open output CSV: " + outPath);
+      out << "Bin,Throttle,RPM,GyroX,GyroY,GyroZ\n";
+
+      for (int b = 0; b < nBins; b++) {
+        const float u = static_cast<float>(b) * 0.05f;
+        // Keep fresh battery so noise sweep reflects nominal voltage across all throttle bins
+        simState.batteryState.batCapacity = simState.stateInit.quadBatCapacityCharged;
+        for (int s = 0; s < settleSteps + recordSteps; s++) {
+          for (int m = 0; m < 4; m++) {
+            simState.motorsState[m].pwm = u;
+          }
+          // Hold rigid body stationary so simState.gyro contains pure C++ gyro+motor+frame noise
+          simState.stateInput.angularVelocity = {0.0f, 0.0f, 0.0f};
+          simState.stateInput.linearVelocity = {0.0f, 0.0f, 0.0f};
+          simState.stateInput.rotation[0] = {1.0f, 0.0f, 0.0f};
+          simState.stateInput.rotation[1] = {0.0f, 1.0f, 0.0f};
+          simState.stateInput.rotation[2] = {0.0f, 0.0f, 1.0f};
+          simState.stateInput.openLoop = 0;
+
+          physics.updateGyro(dt);
+          physics.updatePhysics(dt);
+
+          if (s >= settleSteps) {
+            const float avgRpm = 0.25f * (simState.motorsState[0].rpm +
+                                          simState.motorsState[1].rpm +
+                                          simState.motorsState[2].rpm +
+                                          simState.motorsState[3].rpm);
+            out << fmt::format("{},{:.4f},{:.1f},{:.4f},{:.4f},{:.4f}\n",
+                               b, u, avgRpm,
+                               simState.gyro[0] * kRad2Deg,
+                               simState.gyro[1] * kRad2Deg,
+                               simState.gyro[2] * kRad2Deg);
+          }
+        }
+      }
+      fmt::print("simitl-replicator: wrote {} noise-sweep samples to {}\n", nBins * recordSteps, outPath);
+      return 0;
+    }
+
+    if (dischargeMode) {
+      constexpr double dt = 0.002; // 500 Hz integration
+      const int maxSteps = static_cast<int>(std::ceil(dischargeMaxTime / dt));
+      const int sampleStride = 100; // record every 0.20 s
+      const float cells = static_cast<float>(std::max<uint8_t>(simState.stateInit.quadBatCellCount, 1));
+      const float capFull = std::max(simState.stateInit.quadBatCapacityCharged, 1.0f);
+      const float pitchRad = dischargePitchDeg * static_cast<float>(kPi) / 180.0f;
+      const float cP = std::cos(pitchRad);
+      const float sP = std::sin(pitchRad);
+
+      std::ofstream out(outPath);
+      if (!out) throw std::runtime_error("Cannot open output CSV: " + outPath);
+      out << "Time,Throttle,SoC,VbatOCV,VbatSag,VcellSag,CurrentA,TempC,RPM,ThrustN,BurnedOut\n";
+
+      bool burnoutSeen = false;
+      double burnoutTime = -1.0;
+      size_t rowsWritten = 0;
+
+      for (int step = 0; step <= maxSteps; step++) {
+        const double t = step * dt;
+        const float u = std::max(0.0f, std::min(1.0f, dischargeThrottle));
+        if (singleMotor) {
+          simState.motorsState[0].pwm = u;
+          simState.motorsState[1].pwm = 0.0f;
+          simState.motorsState[2].pwm = 0.0f;
+          simState.motorsState[3].pwm = 0.0f;
+        } else {
+          for (int m = 0; m < 4; m++) simState.motorsState[m].pwm = u;
+        }
+
+        // Apply airspeed & forward pitch so calculateMotors sees realistic inflow & convective cooling
+        simState.stateInput.openLoop = 1;
+        simState.stateInput.angularVelocity = {0.0f, 0.0f, 0.0f};
+        simState.stateInput.linearVelocity = {0.0f, 0.0f, dischargeAirspeed};
+        if (dischargeAirspeed > 0.01f) {
+          simState.stateInput.rotation[0] = {1.0f, 0.0f, 0.0f};
+          simState.stateInput.rotation[1] = {0.0f, cP, -sP};
+          simState.stateInput.rotation[2] = {0.0f, sP, cP};
+        } else {
+          simState.stateInput.rotation[0] = {1.0f, 0.0f, 0.0f};
+          simState.stateInput.rotation[1] = {0.0f, 1.0f, 0.0f};
+          simState.stateInput.rotation[2] = {0.0f, 0.0f, 1.0f};
+        }
+
+        physics.updatePhysics(dt);
+
+        const float soc = static_cast<float>(std::max(0.0, simState.batteryState.batCapacity / capFull) * 100.0);
+        const float vOcv = simState.batteryState.batVoltage;
+        const float vSag = simState.batteryState.batVoltageSag;
+        const float vCell = vSag / cells;
+        const float currA = static_cast<float>(simState.batteryState.amperage);
+        const float avgTemp = 0.25f * (simState.motorsState[0].temp + simState.motorsState[1].temp +
+                                       simState.motorsState[2].temp + simState.motorsState[3].temp);
+        const float avgRpm = 0.25f * (simState.motorsState[0].rpm + simState.motorsState[1].rpm +
+                                      simState.motorsState[2].rpm + simState.motorsState[3].rpm);
+        const float totThrust = simState.motorsState[0].thrust + simState.motorsState[1].thrust +
+                                simState.motorsState[2].thrust + simState.motorsState[3].thrust;
+        const bool burned = ((simState.motorsState[0].status | simState.motorsState[1].status |
+                              simState.motorsState[2].status | simState.motorsState[3].status) &
+                             MotorStatus::MotorBurnedOut) != 0;
+
+        bool justBurned = burned && !burnoutSeen;
+        if (justBurned) {
+          burnoutSeen = true;
+          burnoutTime = t;
+        }
+
+        const bool voltageDone = (step > 50 && vCell <= dischargeCutoffVCell);
+        const bool burnoutDone = (burnoutSeen && (t - burnoutTime) >= 2.0);
+        const bool lastStep = (step == maxSteps) || voltageDone || burnoutDone;
+
+        if ((step % sampleStride == 0) || justBurned || lastStep) {
+          out << fmt::format("{:.3f},{:.4f},{:.2f},{:.4f},{:.4f},{:.4f},{:.2f},{:.2f},{:.1f},{:.3f},{}\n",
+                             t, u, soc, vOcv, vSag, vCell, currA, avgTemp, avgRpm, totThrust, burned ? 1 : 0);
+          rowsWritten++;
+        }
+
+        if (voltageDone || burnoutDone) {
+          break;
+        }
+      }
+      fmt::print("simitl-replicator: wrote {} discharge rows to {}\n", rowsWritten, outPath);
+      return 0;
+    }
 
     std::vector<TracePoint> trace;
     if (!tracePath.empty()) {

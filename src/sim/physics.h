@@ -67,9 +67,9 @@ namespace SimITL{
       // Derived rotor aerodynamics (no heap allocs, precomputed from StateInit)
       void initRotorAeroParams();
       float propInducedVel(float rpm) const;
-      float motorWakeInflow(int motorIndex, const vec3& localVPerp, float vPerpSpeed, float avgInducedVel) const;
+      float motorWakeInflow(int motorIndex, const vec3& localVPerp, float vPerpSpeed, float signedInflow, float leadingInducedVel) const;
       float propWindmillDrag(float rpm, float signedInflow) const;
-      vec3  propHorizontalDrag(float rpm, const vec3& vPerp) const;
+      vec3  propHorizontalDrag(float rpm, float signedInflow, const vec3& vPerp) const;
 
       void updateBat(double dt);
       float shiftedPhase(const double dt, float hz, float phase);
@@ -96,6 +96,16 @@ namespace SimITL{
       float mPropDiskArea     = 0.0113f;
       float mMaxInducedVel    = 25.0f;
       float mMotorArmRadiusXZ = 0.095f;
+
+      // Internal per-motor PWM transport delay buffer (kept private to Physics so MotorState stays clean)
+      struct PwmDelayBuffer {
+        static constexpr size_t kCapacity = 64;
+        std::array<float, kCapacity> samples{};
+        size_t head = 0;
+        size_t count = 0;
+        void clear() { head = 0; count = 0; }
+      };
+      std::array<PwmDelayBuffer, 4> mPwmDelay{};
 
       SampleCurve mBatVoltageCurve{{
         {-0.06, 4.4  }, //allows overcharge

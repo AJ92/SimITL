@@ -12,9 +12,9 @@
   "frameDragConstant": 1.2000000476837158,
   "mass": 0.10999999940395355,
   "invInertia": {
-    "x": 550.0,
-    "y": 310.0,
-    "z": 550.0
+    "x": 580.0,
+    "y": 370.0,
+    "z": 560.0
   },
   "gyroBaseNoiseAmp": 0.004999999888241291,
   "gyrobaseNoiseFreq": 233.0,

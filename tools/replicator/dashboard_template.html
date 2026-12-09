@@ -14,6 +14,7 @@
     --muted: #8fa1be;
     --accent-a: #38bdf8;
     --accent-b: #fb923c;
+    --accent-c: #a78bfa;
     --pass: #22c55e;
     --pass-bg: rgba(34, 197, 94, 0.13);
     --warn: #f59e0b;
@@ -32,7 +33,7 @@
     font-size: 14px;
     line-height: 1.45;
   }
-  .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 56px; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 20px 24px 64px; }
   header {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
@@ -45,11 +46,16 @@
     padding: 4px 10px; font-size: 12px; color: var(--muted); font-family: var(--mono);
   }
   .badge strong { color: var(--text); font-weight: 600; }
+  .banner-warn {
+    margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+    background: var(--warn-bg); border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fde68a; font-size: 12.5px; font-family: var(--mono);
+  }
 
   /* Sticky compare bar */
   .selector-bar {
     position: sticky; top: 0; z-index: 20;
-    background: rgba(11, 15, 23, 0.92); backdrop-filter: blur(10px);
+    background: rgba(11, 15, 23, 0.93); backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
     padding: 12px 0; margin: 0 0 18px;
     display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
@@ -69,9 +75,17 @@
   .btn-sm { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
   .btn-a.active { border-color: var(--accent-a); color: var(--accent-a); background: rgba(56, 189, 248, 0.12); }
   .btn-b.active { border-color: var(--accent-b); color: var(--accent-b); background: rgba(251, 146, 60, 0.12); }
+  .seg-group { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .seg-btn {
+    padding: 3px 8px; font-size: 11px; border-radius: 6px; font-family: var(--mono);
+    background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+  }
+  .seg-btn.active {
+    background: rgba(56, 189, 248, 0.16); color: var(--accent-a); border-color: var(--accent-a);
+  }
 
   /* Sections & cards */
-  .section { margin-top: 24px; }
+  .section { margin-top: 26px; }
   .section-head {
     display: flex; align-items: baseline; justify-content: space-between;
     margin-bottom: 12px; gap: 12px; flex-wrap: wrap;
@@ -85,10 +99,10 @@
 
   /* Fleet table */
   .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 8px 9px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th {
-    font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
     color: var(--muted); font-weight: 600; cursor: pointer; user-select: none;
   }
   th:hover { color: var(--text); }
@@ -99,7 +113,7 @@
 
   .pill {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; font-family: var(--mono);
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; font-family: var(--mono);
   }
   .pill-pass { background: var(--pass-bg); color: var(--pass); }
   .pill-warn { background: var(--warn-bg); color: var(--warn); }
@@ -107,20 +121,20 @@
 
   /* KPI Grid */
   .kpi-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px;
   }
   .kpi {
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 14px 15px; display: flex; flex-direction: column; gap: 4px;
+    padding: 13px 14px; display: flex; flex-direction: column; gap: 4px;
   }
-  .kpi .k-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi .k-val { font-size: 22px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+  .kpi .k-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .k-val { font-size: 20px; font-weight: 700; font-family: var(--mono); color: var(--text); }
   .kpi .k-val-a { color: var(--accent-a); }
-  .kpi .k-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .kpi .k-sub { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
   .kpi .k-cmp {
     margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border);
     display: flex; justify-content: space-between; align-items: center;
-    font-family: var(--mono); font-size: 12px;
+    font-family: var(--mono); font-size: 11.5px;
   }
   .kpi .k-val-b { color: var(--accent-b); font-weight: 600; }
   .kpi .k-delta { color: var(--muted); }
@@ -128,28 +142,28 @@
   /* Sanity check grid */
   .check-cat { margin-top: 16px; }
   .check-cat h3 {
-    margin: 0 0 10px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em;
+    margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
     color: var(--muted);
   }
   .checks-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 11px;
   }
   .chk {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 12px 14px; border-left: 3px solid var(--border);
+    padding: 11px 13px; border-left: 3px solid var(--border);
   }
   .chk.pass { border-left-color: var(--pass); }
   .chk.warn { border-left-color: var(--warn); }
   .chk.fail { border-left-color: var(--fail); }
   .chk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .chk-title { font-weight: 600; font-size: 13.5px; }
-  .chk-vals { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 8px; font-family: var(--mono); }
-  .chk-va { font-size: 16px; font-weight: 700; color: var(--accent-a); }
-  .chk-vb { font-size: 13.5px; font-weight: 600; color: var(--accent-b); }
+  .chk-title { font-weight: 600; font-size: 13px; }
+  .chk-vals { display: flex; gap: 10px; align-items: baseline; margin: 5px 0 7px; font-family: var(--mono); }
+  .chk-va { font-size: 15.5px; font-weight: 700; color: var(--accent-a); }
+  .chk-vb { font-size: 13px; font-weight: 600; color: var(--accent-b); }
   .chk-range { font-size: 11px; color: var(--muted); margin-left: auto; }
   .gauge {
     position: relative; height: 8px; border-radius: 999px;
-    background: rgba(239, 68, 68, 0.25); overflow: visible; margin: 6px 0 8px;
+    background: rgba(239, 68, 68, 0.25); overflow: visible; margin: 6px 0 7px;
   }
   .gauge-warn {
     position: absolute; top: 0; bottom: 0; border-radius: 999px;
@@ -165,18 +179,27 @@
   }
   .pin-a { background: var(--accent-a); box-shadow: 0 0 8px var(--accent-a); z-index: 3; }
   .pin-b { background: var(--accent-b); box-shadow: 0 0 8px var(--accent-b); z-index: 2; }
-  .chk-note { font-size: 12px; color: var(--muted); }
+  .chk-note { font-size: 11.5px; color: var(--muted); }
 
   /* Charts */
   .charts-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(490px, 1fr)); gap: 16px;
   }
   .chart-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
     padding: 14px 16px;
   }
-  .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .chart-card.wide { grid-column: 1 / -1; }
+  .chart-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; gap: 8px; flex-wrap: wrap;
+  }
   .chart-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .chart-foot {
+    margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    font-size: 11.5px; color: var(--muted); font-family: var(--mono);
+  }
   .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
@@ -185,21 +208,26 @@
   .grid-line { stroke: #1d273b; stroke-width: 1; stroke-dasharray: 3 3; }
   .axis-txt { fill: #8fa1be; font-size: 10.5px; font-family: var(--mono); }
 
+  /* Spectrogram canvas container */
+  .spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .spec-wrap { position: relative; }
+  .spec-canvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--border); background: #070b12; }
+  .spec-title { font-size: 12px; font-weight: 600; margin-bottom: 5px; font-family: var(--mono); display: flex; justify-content: space-between; }
+
   /* Aero bars */
-  .bar-group { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-  .bar-row { display: grid; grid-template-columns: 120px 1fr 78px; align-items: center; gap: 10px; font-size: 12.5px; }
-  .bar-track { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; position: relative; }
+  .bar-group { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }
+  .bar-row { display: grid; grid-template-columns: 126px 1fr 82px; align-items: center; gap: 10px; font-size: 12px; }
+  .bar-track { height: 9px; background: var(--panel-2); border-radius: 999px; overflow: hidden; position: relative; }
   .bar-fill-a { height: 100%; background: var(--accent-a); border-radius: 999px; }
   .bar-fill-b { height: 100%; background: var(--accent-b); border-radius: 999px; margin-top: 2px; }
 
   /* Params diff */
-  .params-grid { display: flex; flex-direction: column; gap: 14px; }
+  .params-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; }
   .params-grid table td, .params-grid table th { white-space: normal; word-break: break-word; }
-  .params-grid table td:first-child { width: 220px; }
+  .params-grid table td:first-child { width: 195px; }
   .diff-hi td { background: rgba(251, 146, 60, 0.09); }
-  .empty-note { color: var(--muted); font-style: italic; padding: 12px 0; }
-  @media (max-width: 640px) {
-    .charts-grid { grid-template-columns: 1fr; }
+  @media (max-width: 680px) {
+    .charts-grid, .params-grid { grid-template-columns: 1fr; }
     .wrap { padding: 12px 14px 40px; }
   }
 </style>
@@ -213,6 +241,7 @@
     </div>
     <div class="badges" id="metaBadges"></div>
   </header>
+  <div id="globalWarnings"></div>
 
   <div class="selector-bar">
     <div class="sel-group">
@@ -248,9 +277,10 @@
             <th data-k="hover_throttle_pct" class="num">Hover %</th>
             <th data-k="twr" class="num">TWR</th>
             <th data-k="top_speed_kmh" class="num">Top Speed</th>
-            <th data-k="spool_up_rpm_ms" class="num">T90 / T10</th>
-            <th data-k="v_sag_per_cell_v" class="num">Sag / Cell</th>
-            <th data-k="cornering_grip_g" class="num">Grip @20m/s</th>
+            <th data-k="corner_20_full_radius_m" class="num">180° R (20m/s)</th>
+            <th data-k="inflight_wot_end_s" class="num">WOT End</th>
+            <th data-k="pid_max_overshoot_pct" class="num">PID OS%</th>
+            <th data-k="gyro_noise_full_rms_dps" class="num">Noise (Full)</th>
             <th data-k="score" class="num">Realism</th>
             <th>Select</th>
           </tr>
@@ -266,6 +296,7 @@
       <h2 id="selectedTitle">Selected Quad</h2>
       <span class="hint" id="selectedSubtitle"></span>
     </div>
+    <div id="quadWarnings"></div>
     <div class="kpi-grid" id="kpiGrid"></div>
   </div>
 
@@ -281,8 +312,8 @@
   <!-- Interactive Charts -->
   <div class="section">
     <div class="section-head">
-      <h2>C++ SimITL Performance Curves</h2>
-      <span class="hint">100% computed by compiled C++ SimITL physics engine</span>
+      <h2>C++ SimITL Performance, Stability &amp; Cornering Curves</h2>
+      <span class="hint">100% computed by compiled C++ SimITL physics + per-quad Betaflight SITL EEPROM</span>
     </div>
     <div class="charts-grid" id="chartsGrid"></div>
   </div>
@@ -315,6 +346,10 @@ let state = {
   sortKey: 'score',
   sortDir: -1,
   filter: '',
+  steadyMode: 'thr80',     // 'thr50' | 'thr80' | 'both'
+  slingshotMode: 'v20',    // 'v20' | 'v70top'
+  polarMetric: 'radius',   // 'radius' | 'rate' | 'g'
+  pidAxis: 'roll',         // 'roll' | 'pitch' | 'yaw' | 'all'
 };
 
 const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(d);
@@ -341,6 +376,11 @@ function initHeader() {
   ];
   if (m.bbl_file) badges.push(`<span class="badge">SYS_ID Log: <strong>${esc(m.bbl_file)}</strong></span>`);
   document.getElementById('metaBadges').innerHTML = badges.join('');
+
+  if (m.stale_binary_warning) {
+    document.getElementById('globalWarnings').innerHTML =
+      `<div class="banner-warn">⚠ ${esc(m.stale_binary_warning)}</div>`;
+  }
 
   const selA = document.getElementById('selA');
   const selB = document.getElementById('selB');
@@ -386,16 +426,19 @@ function renderFleet() {
   document.getElementById('fleetBody').innerHTML = rows.map(({ q, i }) => {
     const m = q.metrics;
     const trCls = i === state.idxA ? 'row-a' : (i === state.idxB ? 'row-b' : '');
+    const limShort = m.inflight_limiter === 'Motor Burnout' ? '🔥' : '🔋';
+    const eeWarn = q.eeprom_warning ? ' <span title="' + esc(q.eeprom_warning) + '">⚠</span>' : '';
     return `<tr class="${trCls}">
-      <td><strong>${esc(q.name)}</strong><div style="font-size:11px;color:var(--muted);font-family:var(--mono)">${esc(q.file)}</div></td>
+      <td><strong>${esc(q.name)}</strong>${eeWarn}<div style="font-size:10.5px;color:var(--muted);font-family:var(--mono)">${esc(q.file)} · ${esc(q.eeprom_file || '')}</div></td>
       <td>${esc(q.sanity.class_label)} · ${m.cell_count}S</td>
       <td class="num">${fmt(m.mass_g, 0)} g</td>
       <td class="num">${fmt(m.hover_throttle_pct, 1)}%</td>
       <td class="num">${fmt(m.twr, 1)}:1</td>
       <td class="num">${fmt(m.top_speed_kmh, 0)} km/h</td>
-      <td class="num">${fmt(m.spool_up_rpm_ms, 0)} / ${fmt(m.spool_dn_rpm_ms, 0)} ms</td>
-      <td class="num">${fmt(m.v_sag_per_cell_v, 2)} V</td>
-      <td class="num">${fmt(m.cornering_grip_g, 2)} g</td>
+      <td class="num">${fmt(m.corner_20_full_radius_m, 1)} m</td>
+      <td class="num">${limShort} ${fmt(m.inflight_wot_end_s, 0)}s</td>
+      <td class="num">${fmt(m.pid_max_overshoot_pct, 1)}%</td>
+      <td class="num">${fmt(m.gyro_noise_full_rms_dps, 1)} °/s</td>
       <td class="num">${scorePill(q.sanity)}</td>
       <td>
         <button class="btn-sm btn-a ${i === state.idxA ? 'active' : ''}" onclick="pickA(${i})">A</button>
@@ -407,6 +450,14 @@ function renderFleet() {
 
 window.pickA = (i) => { state.idxA = i; renderAll(); };
 window.pickB = (i) => { state.idxB = (state.idxB === i ? -1 : i); renderAll(); };
+window.setSteadyMode = (mode) => { state.steadyMode = mode; renderCharts(REPORT.quads[state.idxA], getQuadB()); };
+window.setSlingshotMode = (mode) => { state.slingshotMode = mode; renderCharts(REPORT.quads[state.idxA], getQuadB()); };
+window.setPolarMetric = (metric) => { state.polarMetric = metric; renderCharts(REPORT.quads[state.idxA], getQuadB()); };
+window.setPidAxis = (ax) => { state.pidAxis = ax; renderCharts(REPORT.quads[state.idxA], getQuadB()); };
+
+function getQuadB() {
+  return (state.idxB >= 0 && state.idxB !== state.idxA) ? REPORT.quads[state.idxB] : null;
+}
 
 function renderKPIs(qA, qB) {
   const mA = qA.metrics, mB = qB ? qB.metrics : null;
@@ -414,7 +465,14 @@ function renderKPIs(qA, qB) {
     ? `<span style="color:var(--accent-a)">${esc(qA.name)}</span> <span style="color:var(--muted)">vs</span> <span style="color:var(--accent-b)">${esc(qB.name)}</span>`
     : `<span style="color:var(--accent-a)">${esc(qA.name)}</span>`;
   document.getElementById('selectedSubtitle').textContent =
-    `${qA.sanity.class_label} · ${mA.mass_g}g AUW · ${mA.cell_count}S ${mA.capacity_mah}mAh · ${qA.params.motor.name} · ${qA.params.propeller.name}`;
+    `${qA.sanity.class_label} · ${mA.mass_g}g AUW · ${mA.wheelbase_mm}mm · ${mA.cell_count}S ${mA.capacity_mah}mAh · EEPROM: ${qA.eeprom_file || 'seed'}`;
+
+  const qWarns = [];
+  if (qA.eeprom_warning) qWarns.push(`Quad A (${qA.name}): ${qA.eeprom_warning}`);
+  if (qB && qB.eeprom_warning) qWarns.push(`Quad B (${qB.name}): ${qB.eeprom_warning}`);
+  document.getElementById('quadWarnings').innerHTML = qWarns.length
+    ? `<div class="banner-warn" style="margin:0 0 12px">⚠ ${qWarns.map(esc).join(' · ')}</div>`
+    : '';
 
   const cards = [
     {
@@ -423,42 +481,74 @@ function renderKPIs(qA, qB) {
       vb: qB ? `${qB.sanity.score}/100` : null, delta: qB ? (qB.sanity.score - qA.sanity.score) : null, unit: ' pts', dec: 0,
     },
     {
-      label: 'Hover Point',
-      va: `${fmt(mA.hover_throttle_pct, 1)}%`, sub: `${fmt(mA.hover_rpm, 0)} RPM · ${fmt(mA.hover_power_w, 0)}W · ~${fmt(mA.hover_time_min, 1)} min`,
+      label: 'Hover & Efficiency',
+      va: `${fmt(mA.hover_throttle_pct, 1)}%`, sub: `${fmt(mA.hover_g_per_w, 1)} g/W · Hover ${fmt(mA.hover_time_min, 1)}m · Cruise ${fmt(mA.cruise_time_33v_min, 1)}m`,
       vb: mB ? `${fmt(mB.hover_throttle_pct, 1)}%` : null, delta: mB ? (mB.hover_throttle_pct - mA.hover_throttle_pct) : null, unit: '%', dec: 1,
     },
     {
-      label: 'Max Thrust & TWR',
-      va: `${fmt(mA.twr, 2)}:1`, sub: `${fmt(mA.max_thrust_total_kgf, 2)} kgf (${fmt(mA.max_thrust_total_n, 1)} N) · FM ${fmt(mA.figure_of_merit, 2)}`,
+      label: 'Max Thrust, TWR & Disk',
+      va: `${fmt(mA.twr, 2)}:1`, sub: `${fmt(mA.max_thrust_total_kgf, 2)} kgf · Disk ${fmt(mA.disk_loading_g_dm2, 0)} g/dm² · RPM ${fmt(mA.rpm_utilization_pct, 0)}%`,
       vb: mB ? `${fmt(mB.twr, 2)}:1` : null, delta: mB ? (mB.twr - mA.twr) : null, unit: '', dec: 2,
     },
     {
-      label: 'Top Level Speed',
-      va: `${fmt(mA.top_speed_kmh, 1)} km/h`, sub: `${fmt(mA.top_speed_ms, 1)} m/s @ ${fmt(mA.top_speed_pitch_deg, 0)}° pitch`,
+      label: 'Top Speed & Headroom',
+      va: `${fmt(mA.top_speed_kmh, 1)} km/h`, sub: `@ ${fmt(mA.top_speed_pitch_deg, 0)}° · HR ${fmt(mA.top_headroom_pct, 0)}% · Tip ${fmt(mA.tip_mach_top, 2)} M`,
       vb: mB ? `${fmt(mB.top_speed_kmh, 1)} km/h` : null, delta: mB ? (mB.top_speed_kmh - mA.top_speed_kmh) : null, unit: ' km/h', dec: 1,
     },
     {
-      label: 'Spool Up / Down',
-      va: `${fmt(mA.spool_up_rpm_ms, 0)} / ${fmt(mA.spool_dn_rpm_ms, 0)} ms`, sub: `T90 up / T10 down · Inrush ${fmt(mA.peak_inrush_a, 0)}A`,
-      vb: mB ? `${fmt(mB.spool_up_rpm_ms, 0)} / ${fmt(mB.spool_dn_rpm_ms, 0)} ms` : null, delta: mB ? (mB.spool_up_rpm_ms - mA.spool_up_rpm_ms) : null, unit: ' ms T90', dec: 0,
+      label: 'Cornering & Hairpin',
+      va: `R = ${fmt(mA.corner_20_full_radius_m, 1)} m`, sub: `20m/s pure: ${fmt(mA.corner_20_full_peak_g, 1)}g · ${fmt(mA.corner_20_full_rate_dps, 0)}°/s · Slingshot ${fmt(mA.slingshot20_drift_m, 1)}m`,
+      vb: mB ? `R = ${fmt(mB.corner_20_full_radius_m, 1)} m` : null, delta: mB ? (mB.corner_20_full_radius_m - mA.corner_20_full_radius_m) : null, unit: ' m', dec: 1,
     },
     {
-      label: 'Voltage Sag (Full)',
-      va: `${fmt(mA.v_sag_per_cell_v, 2)} V/cell`, sub: `${fmt(mA.v_rest_v, 1)}V → ${fmt(mA.v_full_v, 1)}V (${fmt(mA.v_cell_min_v, 2)}V/c) · ${fmt(mA.peak_current_a, 0)}A`,
+      label: 'Rotation & Yaw Authority',
+      va: `${fmt(mA.max_roll_accel_deg_s2 / 1000, 1)}k °/s²`, sub: `Pitch ${fmt(mA.max_pitch_accel_deg_s2 / 1000, 1)}k · Yaw ${fmt(mA.yaw_accel_transient_deg_s2 / 1000, 1)}k · Iy/Ixz ${fmt(mA.inertia_iy_ixz_ratio, 2)}`,
+      vb: mB ? `${fmt(mB.max_roll_accel_deg_s2 / 1000, 1)}k °/s²` : null, delta: mB ? ((mB.max_roll_accel_deg_s2 - mA.max_roll_accel_deg_s2) / 1000) : null, unit: 'k', dec: 1,
+    },
+    {
+      label: 'Closed-Loop PID Step',
+      va: `${fmt(mA.pid_roll_rise_ms, 0)} ms`, sub: `Roll rise · Max OS ${fmt(mA.pid_max_overshoot_pct, 1)}% · 85% Osc ${fmt(mA.pid_high_thr_osc_rms_dps, 1)} °/s`,
+      vb: mB ? `${fmt(mB.pid_roll_rise_ms, 0)} ms` : null, delta: mB ? (mB.pid_roll_rise_ms - mA.pid_roll_rise_ms) : null, unit: ' ms', dec: 0,
+    },
+    {
+      label: 'Gyro Noise & Propwash',
+      va: `${fmt(mA.gyro_noise_hover_rms_dps, 1)} / ${fmt(mA.gyro_noise_full_rms_dps, 1)} °/s`, sub: `Hover/Full RMS (pk ${fmt(mA.gyro_noise_peak_hz, 0)}Hz) · PW ${fmt(mA.propwash_osc_rms_dps, 1)} °/s`,
+      vb: mB ? `${fmt(mB.gyro_noise_hover_rms_dps, 1)} / ${fmt(mB.gyro_noise_full_rms_dps, 1)}` : null, delta: mB ? (mB.gyro_noise_full_rms_dps - mA.gyro_noise_full_rms_dps) : null, unit: ' °/s', dec: 1,
+    },
+    {
+      label: 'Spool Up / Down',
+      va: `${fmt(mA.spool_up_rpm_ms, 0)} / ${fmt(mA.spool_dn_rpm_ms, 0)} ms`, sub: `Thrust ${fmt(mA.spool_up_thrust_ms, 0)}/${fmt(mA.spool_dn_thrust_ms, 0)}ms · Inrush ${fmt(mA.peak_inrush_a, 0)}A`,
+      vb: mB ? `${fmt(mB.spool_up_rpm_ms, 0)} / ${fmt(mB.spool_dn_rpm_ms, 0)} ms` : null, delta: mB ? (mB.spool_up_rpm_ms - mA.spool_up_rpm_ms) : null, unit: ' ms', dec: 0,
+    },
+    {
+      label: 'Battery Sag & C-Rate',
+      va: `${fmt(mA.v_sag_per_cell_v, 2)} V/c`, sub: `${fmt(mA.peak_c_rate, 0)}C (${fmt(mA.peak_current_a, 0)}A) · 80%DoD ${fmt(mA.vcell_80dod_v, 2)}V/c · Bat ${fmt(mA.bat_mass_fraction_pct, 0)}%`,
       vb: mB ? `${fmt(mB.v_sag_per_cell_v, 2)} V/c` : null, delta: mB ? (mB.v_sag_per_cell_v - mA.v_sag_per_cell_v) : null, unit: ' V/c', dec: 2,
     },
     {
-      label: 'Cornering Grip',
-      va: `${fmt(mA.cornering_grip_g, 2)} g`, sub: `H-Force ${fmt(mA.cornering_bite_ratio, 2)}× idle · Wake +${fmt(mA.wake_split_pct, 1)}%`,
-      vb: mB ? `${fmt(mB.cornering_grip_g, 2)} g` : null, delta: mB ? (mB.cornering_grip_g - mA.cornering_grip_g) : null, unit: ' g', dec: 2,
+      label: 'WOT Endurance (In-Flight)',
+      va: `${fmt(mA.inflight_wot_end_s, 0)} s`, sub: `→3.3V: ${fmt(mA.wot_time_33v_s, 0)}s · →3.0V: ${fmt(mA.wot_time_30v_s, 0)}s · ${esc(mA.inflight_limiter)}`,
+      vb: mB ? `${fmt(mB.inflight_wot_end_s, 0)} s` : null, delta: mB ? (mB.inflight_wot_end_s - mA.inflight_wot_end_s) : null, unit: ' s', dec: 0,
+    },
+    {
+      label: 'Thermal Limit (Static vs Flight)',
+      va: mA.static_burnout_s !== null ? `🔥 ${fmt(mA.static_burnout_s, 1)} s` : `✓ ${fmt(mA.static_wot_peak_temp_c, 0)}°C`,
+      sub: `Static 5s: ${fmt(mA.temp_5s_c, 0)}°C · Flight peak: ${fmt(mA.inflight_wot_peak_temp_c, 0)}°C`,
+      vb: mB ? (mB.static_burnout_s !== null ? `🔥 ${fmt(mB.static_burnout_s, 1)} s` : `✓ ${fmt(mB.static_wot_peak_temp_c, 0)}°C`) : null,
+      delta: (mB && mA.static_burnout_s !== null && mB.static_burnout_s !== null) ? (mB.static_burnout_s - mA.static_burnout_s) : null,
+      unit: ' s', dec: 1,
     },
   ];
 
   document.getElementById('kpiGrid').innerHTML = cards.map(c => {
     let cmpHtml = '';
     if (c.vb !== null) {
-      const sign = c.delta > 0 ? '+' : '';
-      cmpHtml = `<div class="k-cmp"><span class="k-val-b">B: ${c.vb}</span><span class="k-delta">Δ ${sign}${fmt(c.delta, c.dec)}${c.unit}</span></div>`;
+      let deltaTxt = '';
+      if (c.delta !== null && !Number.isNaN(c.delta)) {
+        const sign = c.delta > 0 ? '+' : '';
+        deltaTxt = `<span class="k-delta">Δ ${sign}${fmt(c.delta, c.dec)}${c.unit}</span>`;
+      }
+      cmpHtml = `<div class="k-cmp"><span class="k-val-b">B: ${c.vb}</span>${deltaTxt}</div>`;
     }
     return `<div class="kpi">
       <div class="k-label">${c.label}</div>
@@ -486,7 +576,7 @@ function renderChecks(qA, qB) {
       const oL = clampPct(c.ok_range[0], vmin, vmax), oR = clampPct(c.ok_range[1], vmin, vmax);
       const pA = clampPct(c.value, vmin, vmax);
       const pB = cB ? clampPct(cB.value, vmin, vmax) : null;
-      const dec = Math.abs(c.value) < 2 ? 2 : (Math.abs(c.value) < 20 ? 1 : 0);
+      const dec = Math.abs(c.value) < 2 ? 2 : (Math.abs(c.value) < 25 ? 1 : 0);
 
       return `<div class="chk ${c.status}">
         <div class="chk-top">
@@ -502,7 +592,7 @@ function renderChecks(qA, qB) {
           <div class="gauge-warn" style="left:${wL}%;width:${Math.max(1, wR - wL)}%"></div>
           <div class="gauge-ok" style="left:${oL}%;width:${Math.max(1, oR - oL)}%"></div>
           <div class="pin pin-a" style="left:${pA}%" title="Quad A: ${c.value}${c.unit}"></div>
-          ${pB !== null ? `<div class="pin pin-b" style="left:${pB}%" title="Quad B: ${cB.value}${c.unit}"></div>` : ''}
+          ${pB !== null ? `<div class="pin pin-b" style="left:${pB}%" title="Quad B: ${cB.value}${cB.unit}"></div>` : ''}
         </div>
         <div class="chk-note">${esc(c.note)}</div>
       </div>`;
@@ -511,28 +601,38 @@ function renderChecks(qA, qB) {
   }).join('');
 }
 
-function makeSvgLineChart({ width = 520, height = 225, xLabel = '', yLabel = '', series = [], hLines = [], vLines = [], markers = [] }) {
-  const pad = { l: 48, r: 16, t: 12, b: 30 };
+function makeSvgLineChart({ width = 520, height = 225, xLabel = '', yLabel = '', y2Label = '', y2Unit = '%', series = [], series2 = [], hLines = [], vLines = [], markers = [], forceYMin = null, forceYMax = null, y2Min = 0, y2Max = 100 }) {
+  const hasY2 = series2 && series2.length > 0;
+  const pad = { l: 50, r: hasY2 ? 46 : 16, t: 12, b: 30 };
   const pw = width - pad.l - pad.r, ph = height - pad.t - pad.b;
 
   let xs = [], ys = [];
   series.forEach(s => { xs.push(...s.x); ys.push(...s.y); });
+  if (hasY2) series2.forEach(s => { xs.push(...s.x); });
   hLines.forEach(h => ys.push(h.y));
+  if (!xs.length) return '<div style="color:var(--muted);padding:16px">No data</div>';
   const xMin = Math.min(...xs), xMax = Math.max(...xs);
-  let yMin = Math.min(...ys), yMax = Math.max(...ys);
-  if (yMin > 0 && yMin < yMax * 0.25) yMin = 0;
+  let yMin = forceYMin !== null ? forceYMin : Math.min(...ys);
+  let yMax = forceYMax !== null ? forceYMax : Math.max(...ys);
+  if (forceYMin === null && yMin > 0 && yMin < yMax * 0.25) yMin = 0;
   const yPad = (yMax - yMin) * 0.08 || 1;
-  yMax += yPad; if (yMin < 0) yMin -= yPad;
+  if (forceYMax === null) yMax += yPad;
+  if (forceYMin === null && yMin < 0) yMin -= yPad;
 
   const sx = x => pad.l + ((x - xMin) / Math.max(xMax - xMin, 1e-9)) * pw;
   const sy = y => pad.t + ph - ((y - yMin) / Math.max(yMax - yMin, 1e-9)) * ph;
+  const sy2 = y => pad.t + ph - ((y - y2Min) / Math.max(y2Max - y2Min, 1e-9)) * ph;
 
   let grid = '';
   for (let i = 0; i <= 4; i++) {
     const yv = yMin + (i / 4) * (yMax - yMin);
     const yp = sy(yv);
     grid += `<line class="grid-line" x1="${pad.l}" y1="${yp}" x2="${width - pad.r}" y2="${yp}"/>`;
-    grid += `<text class="axis-txt" x="${pad.l - 6}" y="${yp + 3}" text-anchor="end">${fmt(yv, Math.abs(yv) < 10 ? 1 : 0)}</text>`;
+    grid += `<text class="axis-txt" x="${pad.l - 6}" y="${yp + 3}" text-anchor="end">${fmt(yv, Math.abs(yMax - yMin) < 5 ? 2 : (Math.abs(yv) < 10 ? 1 : 0))}</text>`;
+    if (hasY2) {
+      const y2v = y2Min + (i / 4) * (y2Max - y2Min);
+      grid += `<text class="axis-txt" x="${width - pad.r + 6}" y="${yp + 3}" text-anchor="start" fill="#94a3b8">${fmt(y2v, 0)}${esc(y2Unit)}</text>`;
+    }
   }
   for (let i = 0; i <= 4; i++) {
     const xv = xMin + (i / 4) * (xMax - xMin);
@@ -549,13 +649,19 @@ function makeSvgLineChart({ width = 520, height = 225, xLabel = '', yLabel = '',
 
   const vSvg = vLines.map(v => {
     const xp = sx(v.x);
-    return `<line x1="${xp}" y1="${pad.t}" x2="${xp}" y2="${height - pad.b}" stroke="${v.color}" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+    return `<line x1="${xp}" y1="${pad.t}" x2="${xp}" y2="${height - pad.b}" stroke="${v.color}" stroke-width="1.2" stroke-dasharray="4 4"/>` +
+           (v.label ? `<text class="axis-txt" x="${xp + 4}" y="${pad.t + 11}" fill="${v.color}">${esc(v.label)}</text>` : '');
   }).join('');
 
   const paths = series.map(s => {
     const d = s.x.map((x, i) => `${i === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sy(s.y[i]).toFixed(1)}`).join(' ');
-    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round"/>`;
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} ${s.opacity ? `opacity="${s.opacity}"` : ''} stroke-linejoin="round"/>`;
   }).join('');
+
+  const paths2 = hasY2 ? series2.map(s => {
+    const d = s.x.map((x, i) => `${i === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sy2(s.y[i]).toFixed(1)}`).join(' ');
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.6}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} ${s.opacity ? `opacity="${s.opacity}"` : ''} stroke-linejoin="round"/>`;
+  }).join('') : '';
 
   const mSvg = markers.map(m => {
     const xp = sx(m.x), yp = sy(m.y);
@@ -563,20 +669,355 @@ function makeSvgLineChart({ width = 520, height = 225, xLabel = '', yLabel = '',
            `<text class="axis-txt" x="${xp + 7}" y="${yp - 6}" fill="${m.color}">${esc(m.label)}</text>`;
   }).join('');
 
+  const y2Axis = hasY2 ? `<line class="axis-line" x1="${width - pad.r}" y1="${pad.t}" x2="${width - pad.r}" y2="${height - pad.b}"/>` +
+    `<text class="axis-txt" x="${width - 10}" y="${pad.t + ph / 2}" text-anchor="middle" transform="rotate(90 ${width - 10} ${pad.t + ph / 2})">${esc(y2Label)}</text>` : '';
+
   return `<svg class="plot" viewBox="0 0 ${width} ${height}">
-    ${grid}${hSvg}${vSvg}${paths}${mSvg}
+    ${grid}${hSvg}${vSvg}${paths2}${paths}${mSvg}
     <line class="axis-line" x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${height - pad.b}"/>
     <line class="axis-line" x1="${pad.l}" y1="${height - pad.b}" x2="${width - pad.r}" y2="${height - pad.b}"/>
+    ${y2Axis}
     <text class="axis-txt" x="${pad.l + pw / 2}" y="${height - 2}" text-anchor="middle">${esc(xLabel)}</text>
     <text class="axis-txt" x="12" y="${pad.t + ph / 2}" text-anchor="middle" transform="rotate(-90 12 ${pad.t + ph / 2})">${esc(yLabel)}</text>
   </svg>`;
+}
+
+function makeTopDownPathSvg(items, showCircles = true) {
+  const width = 540, height = 300;
+  const pad = { l: 48, r: 20, t: 18, b: 34 };
+  const pw = width - pad.l - pad.r, ph = height - pad.t - pad.b;
+
+  if (!items.length) return '<div style="color:var(--muted);padding:16px">No cornering data</div>';
+
+  // Compute equal-aspect bounding box including origin (0,0) and paths
+  let xMin = -5, xMax = 3, zMin = -4, zMax = 6;
+  items.forEach(({ p }) => {
+    p.x_m.forEach(x => { if (x < xMin) xMin = x; if (x > xMax) xMax = x; });
+    p.z_m.forEach(z => { if (z < zMin) zMin = z; if (z > zMax) zMax = z; });
+  });
+  xMin -= 2.5; xMax += 2.5; zMin -= 2.5; zMax += 2.5;
+  const spanX = xMax - xMin, spanZ = zMax - zMin;
+  const scale = Math.min(pw / Math.max(spanX, 1), ph / Math.max(spanZ, 1));
+  const usedW = spanX * scale, usedH = spanZ * scale;
+  const offX = pad.l + (pw - usedW) * 0.5;
+  const offY = pad.t + (ph - usedH) * 0.5;
+
+  const sx = x => offX + (x - xMin) * scale;
+  const sz = z => offY + usedH - (z - zMin) * scale; // +Z is UP (North entry direction)
+
+  // Meter gridlines (pick clean step: 2, 5, 10, 20 m)
+  const rawStep = Math.max(spanX, spanZ) / 6;
+  const step = rawStep <= 2.5 ? 2 : (rawStep <= 6 ? 5 : (rawStep <= 12 ? 10 : 20));
+  let grid = '';
+  for (let gx = Math.ceil(xMin / step) * step; gx <= xMax; gx += step) {
+    const px = sx(gx);
+    grid += `<line class="grid-line" x1="${px}" y1="${pad.t}" x2="${px}" y2="${height - pad.b}"/>`;
+    grid += `<text class="axis-txt" x="${px}" y="${height - pad.b + 14}" text-anchor="middle">${gx}m</text>`;
+  }
+  for (let gz = Math.ceil(zMin / step) * step; gz <= zMax; gz += step) {
+    const pz = sz(gz);
+    grid += `<line class="grid-line" x1="${pad.l}" y1="${pz}" x2="${width - pad.r}" y2="${pz}"/>`;
+    grid += `<text class="axis-txt" x="${pad.l - 6}" y="${pz + 3}" text-anchor="end">${gz}m</text>`;
+  }
+
+  // Turn-in gate line at Z = 0 and Entry Arrow at (0,0) pointing +Z
+  const x0 = sx(0), z0 = sz(0);
+  const gateLine = `<line x1="${pad.l}" y1="${z0}" x2="${width - pad.r}" y2="${z0}" stroke="#334155" stroke-width="1.2" stroke-dasharray="4 4"/>` +
+    `<circle cx="${x0}" cy="${z0}" r="4.5" fill="#e5edf8"/>` +
+    `<line x1="${x0}" y1="${z0 + 18}" x2="${x0}" y2="${z0}" stroke="#e5edf8" stroke-width="2"/>` +
+    `<polygon points="${x0},${z0 - 4} ${x0 - 4},${z0 + 4} ${x0 + 4},${z0 + 4}" fill="#e5edf8"/>` +
+    `<text class="axis-txt" x="${x0 + 7}" y="${z0 + 13}" fill="#e5edf8">Entry (+Z)</text>`;
+
+  // Dashed fitted turn-radius circles
+  let circlesSvg = '';
+  if (showCircles) {
+    items.forEach(({ p, color, who }) => {
+      if (p.circle && p.circle.r > 0.3) {
+        const cx = sx(p.circle.cx), cz = sz(p.circle.cz), rPx = p.circle.r * scale;
+        circlesSvg += `<circle cx="${cx.toFixed(1)}" cy="${cz.toFixed(1)}" r="${rPx.toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.48"/>`;
+        circlesSvg += `<circle cx="${cx.toFixed(1)}" cy="${cz.toFixed(1)}" r="2.5" fill="${color}" opacity="0.7"/>`;
+        circlesSvg += `<line x1="${cx.toFixed(1)}" y1="${cz.toFixed(1)}" x2="${(cx - rPx * 0.707).toFixed(1)}" y2="${(cz - rPx * 0.707).toFixed(1)}" stroke="${color}" stroke-width="1" opacity="0.6"/>`;
+        circlesSvg += `<text class="axis-txt" x="${(cx + 4).toFixed(1)}" y="${(cz + (who === 'A' ? -4 : 11)).toFixed(1)}" fill="${color}">R${who}=${fmt(p.radius_m, 1)}m</text>`;
+      }
+    });
+  }
+
+  // Flight paths + exit dots
+  const pathsSvg = items.map(({ p, color, dash }) => {
+    const d = p.x_m.map((x, i) => `${i === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sz(p.z_m[i]).toFixed(1)}`).join(' ');
+    const n = p.x_m.length;
+    const ex = sx(p.x_m[n - 1]), ez = sz(p.z_m[n - 1]);
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.4" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linejoin="round"/>` +
+           `<circle cx="${ex.toFixed(1)}" cy="${ez.toFixed(1)}" r="3.5" fill="${color}"/>`;
+  }).join('');
+
+  return `<svg class="plot" viewBox="0 0 ${width} ${height}">
+    ${grid}${gateLine}${circlesSvg}${pathsSvg}
+    <line class="axis-line" x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${height - pad.b}"/>
+    <line class="axis-line" x1="${pad.l}" y1="${height - pad.b}" x2="${width - pad.r}" y2="${height - pad.b}"/>
+    <text class="axis-txt" x="${pad.l + pw / 2}" y="${height - 2}" text-anchor="middle">Lateral Position X (m, Equal Aspect)</text>
+    <text class="axis-txt" x="12" y="${pad.t + ph / 2}" text-anchor="middle" transform="rotate(-90 12 ${pad.t + ph / 2})">Forward Position Z (m)</text>
+  </svg>`;
+}
+
+// Inferno-like colormap for Blackbox-style Gyro Noise Spectrogram
+function infernoColor(t) {
+  const c = Math.max(0, Math.min(1, t));
+  const stops = [
+    [0.00, [7, 11, 24]],
+    [0.25, [59, 15, 112]],
+    [0.50, [140, 41, 129]],
+    [0.72, [222, 73, 104]],
+    [0.88, [254, 159, 109]],
+    [1.00, [252, 253, 191]],
+  ];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0, c0] = stops[i], [t1, c1] = stops[i + 1];
+    if (c >= t0 && c <= t1) {
+      const f = (c - t0) / (t1 - t0);
+      return [
+        Math.round(c0[0] + f * (c1[0] - c0[0])),
+        Math.round(c0[1] + f * (c1[1] - c0[1])),
+        Math.round(c0[2] + f * (c1[2] - c0[2])),
+      ];
+    }
+  }
+  return [252, 253, 191];
+}
+
+function drawSpectrogramCanvas(canvasId, spec, accentColor) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !spec || !spec.db || !spec.db.length) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = { l: 46, r: 16, t: 22, b: 30 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0, 0, W, H);
+
+  const nBins = spec.db.length;
+  const nFreqs = spec.freqs_hz.length;
+  const dbMin = -28.0, dbMax = 18.0;
+
+  const cellW = pw / nBins;
+  const cellH = ph / nFreqs;
+
+  for (let b = 0; b < nBins; b++) {
+    const col = spec.db[b];
+    for (let k = 0; k < nFreqs; k++) {
+      const norm = (col[k] - dbMin) / (dbMax - dbMin);
+      const [r, g, bl] = infernoColor(norm);
+      ctx.fillStyle = `rgb(${r},${g},${bl})`;
+      const x = pad.l + b * cellW;
+      const y = pad.t + ph - (k + 1) * cellH;
+      ctx.fillRect(x, y, Math.ceil(cellW) + 0.5, Math.ceil(cellH) + 0.5);
+    }
+  }
+
+  // Overlay 1x, 2x, 3x motor fundamental lines (Hz = RPM / 60 * mult)
+  const maxFreq = spec.freqs_hz[nFreqs - 1] || 500;
+  [1, 2, 3].forEach((mult, idx) => {
+    ctx.save();
+    ctx.strokeStyle = idx === 0 ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.35)';
+    ctx.setLineDash(idx === 0 ? [4, 3] : [2, 4]);
+    ctx.lineWidth = idx === 0 ? 1.3 : 1.0;
+    ctx.beginPath();
+    let started = false;
+    for (let b = 0; b < nBins; b++) {
+      const hz = (spec.rpm[b] / 60.0) * mult;
+      if (hz > maxFreq) continue;
+      const x = pad.l + (b + 0.5) * cellW;
+      const y = pad.t + ph - (hz / maxFreq) * ph;
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Axes & labels
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textAlign = 'right';
+  for (let f = 0; f <= 500; f += 100) {
+    const y = pad.t + ph - (f / maxFreq) * ph;
+    ctx.fillText(`${f}`, pad.l - 6, y + 3);
+  }
+  ctx.textAlign = 'center';
+  for (let p = 0; p <= 100; p += 25) {
+    const bIdx = Math.round((p / 100) * (nBins - 1));
+    const x = pad.l + (bIdx + 0.5) * cellW;
+    ctx.fillText(`${p}%`, x, H - pad.b + 13);
+    const krpm = (spec.rpm[bIdx] || 0) / 1000;
+    ctx.fillStyle = accentColor;
+    ctx.fillText(`${krpm.toFixed(0)}k`, x, pad.t - 6);
+    ctx.fillStyle = '#94a3b8';
+  }
+  ctx.fillText('Throttle % (top: kRPM)', pad.l + pw / 2, H - 3);
+  ctx.save();
+  ctx.translate(12, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('Freq (Hz)', 0, 0);
+  ctx.restore();
 }
 
 function renderCharts(qA, qB) {
   const cA = qA.curves, mA = qA.metrics;
   const cB = qB ? qB.curves : null, mB = qB ? qB.metrics : null;
 
-  // 1. Thrust vs Throttle + Hover point
+  const legendAB = `<span><i class="swatch" style="background:#38bdf8"></i>${esc(qA.name)}</span>` +
+    (qB ? `<span><i class="swatch" style="background:#fb923c"></i>${esc(qB.name)}</span>` : '');
+
+  // 1a. Steady-Throttle 180° Turn (No Throttle Jump)
+  const steadyBtns = [
+    ['thr50', '50% Cruise'],
+    ['thr80', '80% Race'],
+    ['both', 'Both'],
+  ].map(([k, lbl]) => `<button class="seg-btn ${state.steadyMode === k ? 'active' : ''}" onclick="setSteadyMode('${k}')">${lbl}</button>`).join('');
+
+  const steadyKeys = state.steadyMode === 'both' ? ['thr50', 'thr80'] : [state.steadyMode];
+  const steadyItems = [];
+  steadyKeys.forEach(mk => {
+    const pA = cA.steady_turns?.[mk];
+    if (pA) steadyItems.push({ p: pA, color: '#38bdf8', dash: state.steadyMode === 'both' && mk === 'thr50' ? '6 4' : '', who: 'A' });
+    const pB = cB?.steady_turns?.[mk];
+    if (pB) steadyItems.push({ p: pB, color: '#fb923c', dash: state.steadyMode === 'both' && mk === 'thr50' ? '6 4' : '', who: 'B' });
+  });
+  const stKey = state.steadyMode === 'both' ? 'thr80' : state.steadyMode;
+  const stA = cA.steady_turns?.[stKey];
+  const stB = cB?.steady_turns?.[stKey];
+  const steadyFoot = stA ? `
+    <span>A (${esc(stA.label)}): <strong style="color:var(--accent-a)">R=${fmt(stA.radius_m, 1)}m</strong> · Drift ${fmt(stA.overshoot_m, 1)}m · ${fmt(stA.peak_g, 1)}g · ${fmt(stA.t180_s, 2)}s</span>
+    ${stB ? `<span>B (${esc(stB.label)}): <strong style="color:var(--accent-b)">R=${fmt(stB.radius_m, 1)}m</strong> · Drift ${fmt(stB.overshoot_m, 1)}m · ${fmt(stB.peak_g, 1)}g · ${fmt(stB.t180_s, 2)}s</span>` : `<span>Exit: <strong>${fmt(stA.exit_ms, 1)} m/s</strong> · |Δy| ≤ <strong>${fmt(stA.max_alt_dev_m, 2)} m</strong></span>`}
+  ` : '';
+
+  // 1b. 180° Hairpin / Slingshot Reversal (+V -> 0 -> -V)
+  const slingBtns = [
+    ['v20', '20 m/s'],
+    ['v70top', '70% Top Speed'],
+  ].map(([k, lbl]) => `<button class="seg-btn ${state.slingshotMode === k ? 'active' : ''}" onclick="setSlingshotMode('${k}')">${lbl}</button>`).join('');
+
+  const slA = cA.slingshot_reversals?.[state.slingshotMode];
+  const slB = cB?.slingshot_reversals?.[state.slingshotMode];
+  const slingPosSeries = slA ? [{ x: slA.t_s, y: slA.z_m, color: '#38bdf8', width: 2.3 }] : [];
+  const slingVelSeries = slA ? [{ x: slA.t_s, y: slA.vz_ms, color: '#38bdf8', width: 1.5, dash: '4 3', opacity: 0.72 }] : [];
+  const slingMarkers = slA ? [{ x: slA.t_zero_s, y: slA.max_z_m, color: '#38bdf8', label: `Apex A ${fmt(slA.max_z_m, 1)}m` }] : [];
+  let slingVMax = slA ? Math.ceil(slA.entry_speed_ms * 1.15) : 30;
+  if (slB) {
+    slingPosSeries.push({ x: slB.t_s, y: slB.z_m, color: '#fb923c', width: 2.1 });
+    slingVelSeries.push({ x: slB.t_s, y: slB.vz_ms, color: '#fb923c', width: 1.4, dash: '4 3', opacity: 0.72 });
+    slingMarkers.push({ x: slB.t_zero_s, y: slB.max_z_m, color: '#fb923c', label: `Apex B ${fmt(slB.max_z_m, 1)}m` });
+    slingVMax = Math.max(slingVMax, Math.ceil(slB.entry_speed_ms * 1.15));
+  }
+  const slingFoot = slA ? `
+    <span>A (${esc(slA.label)}): Drift <strong style="color:var(--accent-a)">${fmt(slA.max_z_m, 1)}m</strong> · Stop ${fmt(slA.t_zero_s, 2)}s · Rev ${fmt(slA.t_rev_s, 2)}s · ${fmt(slA.peak_brake_g, 1)}g</span>
+    ${slB ? `<span>B: Drift <strong style="color:var(--accent-b)">${fmt(slB.max_z_m, 1)}m</strong> · Stop ${fmt(slB.t_zero_s, 2)}s · Rev ${fmt(slB.t_rev_s, 2)}s · ${fmt(slB.peak_brake_g, 1)}g</span>` : `<span>|Δy| ≤ <strong>${fmt(slA.max_alt_dev_m, 2)} m</strong></span>`}
+  ` : '';
+
+  // 1c. Pure Physics Turn-Radius & Turn-Rate Polar vs. Speed (Zero Virtual Pilot)
+  const polarBtns = [
+    ['radius', 'Min Radius (m)'],
+    ['rate', 'Max Rate (°/s)'],
+    ['g', 'Lateral G'],
+  ].map(([k, lbl]) => `<button class="seg-btn ${state.polarMetric === k ? 'active' : ''}" onclick="setPolarMetric('${k}')">${lbl}</button>`).join('');
+
+  const tpA = cA.turn_polar;
+  const tpB = cB?.turn_polar;
+  const polarCfg = {
+    radius: { k100: 'r_100_m', k60: 'r_60_m', yLbl: 'Min Turn Radius (m)' },
+    rate:   { k100: 'rate_100_dps', k60: 'rate_60_dps', yLbl: 'Max Turn Rate (°/s)' },
+    g:      { k100: 'g_100', k60: 'g_60', yLbl: 'Sustained Lateral G' },
+  }[state.polarMetric];
+  const polarSeries = tpA ? [
+    { x: tpA.speed_kmh, y: tpA[polarCfg.k100], color: '#38bdf8', width: 2.3 },
+    { x: tpA.speed_kmh, y: tpA[polarCfg.k60], color: '#38bdf8', width: 1.6, dash: '5 4', opacity: 0.72 },
+  ] : [];
+  if (tpB) {
+    polarSeries.push(
+      { x: tpB.speed_kmh, y: tpB[polarCfg.k100], color: '#fb923c', width: 2.1 },
+      { x: tpB.speed_kmh, y: tpB[polarCfg.k60], color: '#fb923c', width: 1.5, dash: '5 4', opacity: 0.72 },
+    );
+  }
+  const polarFoot = tpA ? `
+    <span>A @ 20m/s: <strong style="color:var(--accent-a)">R=${fmt(tpA.r_20_100_m, 1)}m</strong> (60%: ${fmt(tpA.r_20_60_m, 1)}m) · ${fmt(tpA.rate_20_100_dps, 0)}°/s · ${fmt(tpA.g_20_100, 1)}g</span>
+    ${tpB ? `<span>B @ 20m/s: <strong style="color:var(--accent-b)">R=${fmt(tpB.r_20_100_m, 1)}m</strong> (60%: ${fmt(tpB.r_20_60_m, 1)}m) · ${fmt(tpB.rate_20_100_dps, 0)}°/s</span>` : `<span>Solid = 100% Thr · Dashed = 60% Thr (ay = 0 exact)</span>`}
+  ` : '';
+
+  // 1d. Fixed-60° Bank "Drift & Bite" 180° Turn (20 m/s, identical 1.73g thrust -> isolates H-Force & Drag)
+  const fbA = cA.fixed_bank_60;
+  const fbB = cB?.fixed_bank_60;
+  const fbItems = [];
+  if (fbA) fbItems.push({ p: fbA, color: '#38bdf8', dash: '', who: 'A' });
+  if (fbB) fbItems.push({ p: fbB, color: '#fb923c', dash: '', who: 'B' });
+  const fbFoot = fbA ? `
+    <span>A (60° bank): <strong style="color:var(--accent-a)">R=${fmt(fbA.radius_m, 1)}m</strong> · Drift ${fmt(fbA.overshoot_m, 1)}m · ${fmt(fbA.t180_s, 2)}s · Exit ${fmt(fbA.exit_ms, 1)}m/s</span>
+    ${fbB ? `<span>B (60° bank): <strong style="color:var(--accent-b)">R=${fmt(fbB.radius_m, 1)}m</strong> · Drift ${fmt(fbB.overshoot_m, 1)}m · ${fmt(fbB.t180_s, 2)}s</span>` : `<span>Identical 1.73g thrust · |Δy| ≤ <strong>${fmt(fbA.max_alt_dev_m, 2)} m</strong></span>`}
+  ` : '';
+
+  // 2. Closed-Loop PID Step Response
+  const pidBtns = [
+    ['roll', 'Roll'], ['pitch', 'Pitch'], ['yaw', 'Yaw'], ['all', 'R+P+Y'],
+  ].map(([k, lbl]) => `<button class="seg-btn ${state.pidAxis === k ? 'active' : ''}" onclick="setPidAxis('${k}')">${lbl}</button>`).join('');
+
+  const pidSeries = [];
+  const pidHLines = [];
+  if (state.pidAxis === 'all') {
+    pidSeries.push(
+      { x: cA.pid_step.t_ms, y: cA.pid_step.roll_dps, color: '#38bdf8', width: 2.2 },
+      { x: cA.pid_step.t_ms, y: cA.pid_step.pitch_dps, color: '#22c55e', width: 2.0, dash: '5 3' },
+      { x: cA.pid_step.t_ms, y: cA.pid_step.yaw_dps, color: '#a78bfa', width: 2.0, dash: '2 3' },
+    );
+  } else {
+    const key = `${state.pidAxis}_dps`;
+    pidSeries.push({ x: cA.pid_step.t_ms, y: cA.pid_step[key], color: '#38bdf8', width: 2.3 });
+    pidHLines.push({ y: cA.pid_step[`${state.pidAxis}_target`], color: '#38bdf8', label: `SS A (${fmt(cA.pid_step[`${state.pidAxis}_target`], 0)} °/s)` });
+    if (cB?.pid_step) {
+      pidSeries.push({ x: cB.pid_step.t_ms, y: cB.pid_step[key], color: '#fb923c', width: 2.1 });
+    }
+  }
+
+  // 3. Full-Load Discharge SoC (100% -> 0%) & Cell Voltage vs. Time (In-Flight WOT)
+  const disVSeries = [
+    { x: cA.discharge_inflight.t_s, y: cA.discharge_inflight.vcell_sag, color: '#38bdf8', width: 2.3 },
+    { x: cA.discharge_inflight.t_s, y: cA.discharge_inflight.vcell_ocv, color: '#38bdf8', width: 1.1, dash: '4 4', opacity: 0.45 },
+  ];
+  const disSocSeries = [
+    { x: cA.discharge_inflight.t_s, y: cA.discharge_inflight.soc_pct, color: '#38bdf8', width: 1.5, dash: '2 3', opacity: 0.72 },
+  ];
+  if (cB?.discharge_inflight) {
+    disVSeries.push(
+      { x: cB.discharge_inflight.t_s, y: cB.discharge_inflight.vcell_sag, color: '#fb923c', width: 2.1 },
+      { x: cB.discharge_inflight.t_s, y: cB.discharge_inflight.vcell_ocv, color: '#fb923c', width: 1.1, dash: '4 4', opacity: 0.45 },
+    );
+    disSocSeries.push(
+      { x: cB.discharge_inflight.t_s, y: cB.discharge_inflight.soc_pct, color: '#fb923c', width: 1.5, dash: '2 3', opacity: 0.72 },
+    );
+  }
+
+  // 4. Thermal Burnout Curve: Static vs. In-Flight WOT Motor Temperature
+  const thSeries = [
+    { x: cA.discharge_inflight.t_s, y: cA.discharge_inflight.temp_c, color: '#38bdf8', width: 2.3 },
+    { x: cA.discharge_static.t_s, y: cA.discharge_static.temp_c, color: '#38bdf8', width: 1.8, dash: '5 3' },
+  ];
+  const thMarkers = [];
+  if (mA.static_burnout_s !== null) {
+    thMarkers.push({ x: mA.static_burnout_s, y: qA.params.motor.motorMaxT || 125, color: '#ef4444', label: `Static A 🔥 ${mA.static_burnout_s}s` });
+  }
+  if (cB?.discharge_inflight) {
+    thSeries.push(
+      { x: cB.discharge_inflight.t_s, y: cB.discharge_inflight.temp_c, color: '#fb923c', width: 2.1 },
+      { x: cB.discharge_static.t_s, y: cB.discharge_static.temp_c, color: '#fb923c', width: 1.7, dash: '5 3' },
+    );
+    if (mB.static_burnout_s !== null) {
+      thMarkers.push({ x: mB.static_burnout_s, y: qB.params.motor.motorMaxT || 125, color: '#fb923c', label: `Static B 🔥 ${mB.static_burnout_s}s` });
+    }
+  }
+
+  // 5. Static Thrust & Hover Point
   const s1 = [{ x: cA.throttle_sweep.throttle, y: cA.throttle_sweep.thrust_n, color: '#38bdf8', width: 2.3 }];
   const h1 = [{ y: mA.mass_g * 0.00981, color: '#38bdf8', label: `Hover A (${fmt(mA.hover_throttle_pct, 1)}%)` }];
   const mk1 = [{ x: mA.hover_throttle_pct, y: mA.mass_g * 0.00981, color: '#38bdf8', label: `${fmt(mA.hover_throttle_pct, 1)}%` }];
@@ -585,15 +1026,11 @@ function renderCharts(qA, qB) {
     mk1.push({ x: mB.hover_throttle_pct, y: mB.mass_g * 0.00981, color: '#fb923c', label: `${fmt(mB.hover_throttle_pct, 1)}%` });
   }
 
-  // 2. Voltage Sag vs Throttle
-  const s2 = [{ x: cA.throttle_sweep.throttle, y: cA.throttle_sweep.vbat_v, color: '#38bdf8', width: 2.3 }];
-  if (cB) s2.push({ x: cB.throttle_sweep.throttle, y: cB.throttle_sweep.vbat_v, color: '#fb923c', width: 2.1 });
-
-  // 3. Spool Step Response (RPM vs ms)
+  // 6. Spool Step Response
   const s3 = [{ x: cA.spool_step.t_ms, y: cA.spool_step.rpm, color: '#38bdf8', width: 2.2 }];
   if (cB) s3.push({ x: cB.spool_step.t_ms, y: cB.spool_step.rpm, color: '#fb923c', width: 2.0 });
 
-  // 4. Forward Speed Envelope (Net Accel Z vs Speed km/h)
+  // 7. Forward Speed Envelope
   const s4 = [{ x: cA.speed_envelope.speed_kmh, y: cA.speed_envelope.accel_z, color: '#38bdf8', width: 2.3 }];
   const mk4 = [{ x: mA.top_speed_kmh, y: 0, color: '#38bdf8', label: `${fmt(mA.top_speed_kmh, 0)} km/h` }];
   if (cB) {
@@ -601,7 +1038,13 @@ function renderCharts(qA, qB) {
     mk4.push({ x: mB.top_speed_kmh, y: 0, color: '#fb923c', label: `${fmt(mB.top_speed_kmh, 0)} km/h` });
   }
 
-  // 5. Cornering & Rotor Aero Bars
+  // 8. Voltage Sag vs Throttle + Current Draw
+  const s2 = [{ x: cA.throttle_sweep.throttle, y: cA.throttle_sweep.vbat_v, color: '#38bdf8', width: 2.3 }];
+  if (cB) s2.push({ x: cB.throttle_sweep.throttle, y: cB.throttle_sweep.vbat_v, color: '#fb923c', width: 2.1 });
+  const s6 = [{ x: cA.throttle_sweep.throttle, y: cA.throttle_sweep.ibat_a, color: '#38bdf8', width: 2.3 }];
+  if (cB) s6.push({ x: cB.throttle_sweep.throttle, y: cB.throttle_sweep.ibat_a, color: '#fb923c', width: 2.1 });
+
+  // 9. Cornering H-Force & Windmill Bars
   const maxAero = Math.max(mA.hforce_high_n, mA.windmill_low_n, mB ? Math.max(mB.hforce_high_n, mB.windmill_low_n) : 1, 1);
   const aeroRows = [
     ['H-Force Idle', mA.hforce_idle_n, mB?.hforce_idle_n, 'N'],
@@ -622,18 +1065,128 @@ function renderCharts(qA, qB) {
       </div>
     </div>`).join('');
 
-  // 6. Battery Current vs Throttle
-  const s6 = [{ x: cA.throttle_sweep.throttle, y: cA.throttle_sweep.ibat_a, color: '#38bdf8', width: 2.3 }];
-  if (cB) s6.push({ x: cB.throttle_sweep.throttle, y: cB.throttle_sweep.ibat_a, color: '#fb923c', width: 2.1 });
-
-  const legendAB = `<span><i class="swatch" style="background:#38bdf8"></i>${esc(qA.name)}</span>` +
-    (qB ? `<span><i class="swatch" style="background:#fb923c"></i>${esc(qB.name)}</span>` : '');
-
   document.getElementById('chartsGrid').innerHTML = `
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>1. Steady-Throttle 180° Turn (No Throttle Jump)</h3>
+        <div class="seg-group">${steadyBtns}</div>
+      </div>
+      ${makeTopDownPathSvg(steadyItems, state.steadyMode !== 'both')}
+      <div class="chart-foot">${steadyFoot}</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>2. 180° Hairpin / Slingshot Reversal (+V → 0 → −V)</h3>
+        <div class="seg-group">${slingBtns}</div>
+      </div>
+      ${makeSvgLineChart({
+        xLabel: 'Time (s)', yLabel: 'Forward Pos Z (m)', y2Label: 'Velocity Vz (m/s)', y2Unit: '',
+        series: slingPosSeries, series2: slingVelSeries,
+        y2Min: -slingVMax, y2Max: slingVMax,
+        hLines: [{ y: 0, color: '#475569', label: 'Turn-In Gate (Z=0)' }],
+        markers: slingMarkers,
+      })}
+      <div class="chart-foot">${slingFoot}</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>3. Turn-Radius &amp; Turn-Rate Polar vs. Speed (Pure Physics)</h3>
+        <div class="seg-group">${polarBtns}</div>
+      </div>
+      ${makeSvgLineChart({
+        xLabel: 'Forward Speed (km/h)', yLabel: polarCfg.yLbl, series: polarSeries,
+      })}
+      <div class="chart-foot">${polarFoot}</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>4. Fixed 60° Bank "Drift &amp; Bite" 180° Turn (20 m/s · H-Force &amp; Drag)</h3>
+        <div class="legend">${legendAB}</div>
+      </div>
+      ${makeTopDownPathSvg(fbItems, true)}
+      <div class="chart-foot">${fbFoot}</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Closed-Loop Betaflight PID Step Response</h3>
+        <div class="seg-group">${pidBtns}</div>
+      </div>
+      ${makeSvgLineChart({
+        xLabel: 'Time from Step (ms)', yLabel: 'Body Rate (°/s)', series: pidSeries, hLines: pidHLines,
+        vLines: [{ x: 0, color: '#475569', label: 'Step On' }, { x: 300, color: '#475569', label: 'Off' }],
+      })}
+      <div class="chart-foot">
+        <span>A: R ${fmt(mA.pid_roll_rise_ms, 0)}ms (${fmt(mA.pid_roll_overshoot_pct, 0)}% OS) · P ${fmt(mA.pid_pitch_rise_ms, 0)}ms · Y ${fmt(mA.pid_yaw_rise_ms, 0)}ms</span>
+        ${mB ? `<span>B: R ${fmt(mB.pid_roll_rise_ms, 0)}ms (${fmt(mB.pid_roll_overshoot_pct, 0)}% OS) · P ${fmt(mB.pid_pitch_rise_ms, 0)}ms · Y ${fmt(mB.pid_yaw_rise_ms, 0)}ms</span>` : `<span>85% Thr Osc: <strong>${fmt(mA.pid_high_thr_osc_rms_dps, 2)} °/s</strong> · PW: <strong>${fmt(mA.propwash_osc_rms_dps, 1)} °/s</strong></span>`}
+      </div>
+    </div>
+
+    <div class="chart-card wide">
+      <div class="chart-head">
+        <h3>RPM / Throttle vs. Gyro Noise Spectrogram (0–500 Hz · Blackbox Style)</h3>
+        <div class="legend">
+          <span>Dashed white = 1× / 2× / 3× motor harmonics · Bright = high noise (dB)</span>
+        </div>
+      </div>
+      <div class="spec-grid">
+        <div class="spec-wrap">
+          <div class="spec-title"><span style="color:var(--accent-a)">Quad A: ${esc(qA.name)}</span><span style="color:var(--muted)">Hover ${fmt(mA.gyro_noise_hover_rms_dps, 1)} · Full ${fmt(mA.gyro_noise_full_rms_dps, 1)} °/s · Peak ${fmt(mA.gyro_noise_peak_hz, 0)} Hz</span></div>
+          <canvas id="specCanvasA" class="spec-canvas" width="580" height="220"></canvas>
+        </div>
+        ${qB ? `
+        <div class="spec-wrap">
+          <div class="spec-title"><span style="color:var(--accent-b)">Quad B: ${esc(qB.name)}</span><span style="color:var(--muted)">Hover ${fmt(mB.gyro_noise_hover_rms_dps, 1)} · Full ${fmt(mB.gyro_noise_full_rms_dps, 1)} °/s · Peak ${fmt(mB.gyro_noise_peak_hz, 0)} Hz</span></div>
+          <canvas id="specCanvasB" class="spec-canvas" width="580" height="220"></canvas>
+        </div>` : ''}
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Full-Load Battery Discharge (SoC 100% → 0% &amp; V/cell)</h3>
+        <div class="legend">${legendAB}<span>Solid = Sagged V · Dashed = OCV · Dotted = SoC %</span></div>
+      </div>
+      ${makeSvgLineChart({
+        xLabel: 'In-Flight WOT Time (s)', yLabel: 'Cell Voltage (V/cell)', y2Label: 'SoC (%)',
+        series: disVSeries, series2: disSocSeries,
+        forceYMin: 2.7, forceYMax: 4.3, y2Min: 0, y2Max: 100,
+        hLines: [
+          { y: 3.3, color: '#f59e0b', label: '3.3V Low' },
+          { y: 3.0, color: '#ef4444', label: '3.0V Cutoff' },
+        ],
+      })}
+      <div class="chart-foot">
+        <span>A: →3.3V <strong style="color:var(--accent-a)">${fmt(mA.wot_time_33v_s, 0)}s</strong> · →3.0V <strong style="color:var(--accent-a)">${fmt(mA.wot_time_30v_s, 0)}s</strong> · 80%DoD ${fmt(mA.vcell_80dod_v, 2)}V/c</span>
+        ${mB ? `<span>B: →3.3V <strong style="color:var(--accent-b)">${fmt(mB.wot_time_33v_s, 0)}s</strong> · →3.0V <strong style="color:var(--accent-b)">${fmt(mB.wot_time_30v_s, 0)}s</strong></span>` : `<span>50% Cruise →3.3V: <strong>${fmt(mA.cruise_time_33v_min, 1)} min</strong></span>`}
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Motor Thermal Endurance (Static Bench vs. In-Flight WOT)</h3>
+        <div class="legend">${legendAB}<span>Solid = In-Flight · Dashed = Static</span></div>
+      </div>
+      ${makeSvgLineChart({
+        xLabel: 'WOT Time (s)', yLabel: 'Motor Temp (°C)', series: thSeries,
+        forceYMin: 20, forceYMax: Math.max(138, (qA.params.motor.motorMaxT || 128) + 10),
+        hLines: [{ y: qA.params.motor.motorMaxT || 128, color: '#ef4444', label: `Burnout (${qA.params.motor.motorMaxT || 128}°C)` }],
+        markers: thMarkers,
+      })}
+      <div class="chart-foot">
+        <span>A Static: <strong style="color:var(--accent-a)">${esc(mA.static_limiter)} @ ${fmt(mA.static_wot_end_s, 1)}s</strong> · Flight: <strong style="color:var(--accent-a)">${esc(mA.inflight_limiter)} @ ${fmt(mA.inflight_wot_end_s, 0)}s</strong></span>
+        ${mB ? `<span>B Static: <strong style="color:var(--accent-b)">${esc(mB.static_limiter)} @ ${fmt(mB.static_wot_end_s, 1)}s</strong></span>` : `<span>Cruise Temp: <strong>${fmt(mA.cruise_steady_temp_c, 0)}°C</strong></span>`}
+      </div>
+    </div>
+
     <div class="chart-card">
       <div class="chart-head"><h3>Static Thrust &amp; Hover Point</h3><div class="legend">${legendAB}</div></div>
       ${makeSvgLineChart({ xLabel: 'Throttle (%)', yLabel: 'Total Thrust (N)', series: s1, hLines: h1, markers: mk1 })}
     </div>
+
     <div class="chart-card">
       <div class="chart-head"><h3>Spool-Up / Spool-Down Step (15% → 100% → 15%)</h3><div class="legend">${legendAB}</div></div>
       ${makeSvgLineChart({
@@ -641,30 +1194,43 @@ function renderCharts(qA, qB) {
         vLines: [{ x: 50, color: '#475569' }, { x: 400, color: '#475569' }],
       })}
     </div>
-    <div class="chart-card">
-      <div class="chart-head"><h3>Battery Voltage Sag (4-Motor Load)</h3><div class="legend">${legendAB}</div></div>
-      ${makeSvgLineChart({ xLabel: 'Throttle (%)', yLabel: 'Pack Voltage (V)', series: s2 })}
-    </div>
+
     <div class="chart-card">
       <div class="chart-head"><h3>Forward Speed Envelope (Level Full-Throttle)</h3><div class="legend">${legendAB}</div></div>
       ${makeSvgLineChart({
         xLabel: 'Forward Speed (km/h)', yLabel: 'Net Forward Accel (m/s²)', series: s4,
         hLines: [{ y: 0, color: '#64748b', label: 'Terminal Speed (az = 0)' }], markers: mk4,
       })}
+      <div class="chart-foot">
+        <span>A @ Top: HR <strong style="color:var(--accent-a)">${fmt(mA.top_headroom_pct, 0)}%</strong> · Rear−Front ${mA.top_rear_front_pwm_diff_pct >= 0 ? '+' : ''}${fmt(mA.top_rear_front_pwm_diff_pct, 1)}% · Pitch Load ${fmt(mA.aero_pitch_load_pct, 1)}%</span>
+        ${mB ? `<span>B @ Top: HR <strong style="color:var(--accent-b)">${fmt(mB.top_headroom_pct, 0)}%</strong> · Pitch Load ${fmt(mB.aero_pitch_load_pct, 1)}%</span>` : ''}
+      </div>
     </div>
+
+    <div class="chart-card">
+      <div class="chart-head"><h3>Battery Voltage Sag (4-Motor Load)</h3><div class="legend">${legendAB}</div></div>
+      ${makeSvgLineChart({ xLabel: 'Throttle (%)', yLabel: 'Pack Voltage (V)', series: s2 })}
+    </div>
+
     <div class="chart-card">
       <div class="chart-head"><h3>Battery Current Draw (4 Motors)</h3><div class="legend">${legendAB}</div></div>
       ${makeSvgLineChart({ xLabel: 'Throttle (%)', yLabel: 'DC Current (A)', series: s6 })}
     </div>
+
     <div class="chart-card">
       <div class="chart-head"><h3>Cornering H-Force &amp; Windmill Brake Drag</h3><div class="legend">${legendAB}</div></div>
       <div class="bar-group">${aeroRows}</div>
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-family:var(--mono)">
-        <span>Wake Split A: <strong style="color:var(--accent-a)">+${fmt(mA.wake_split_pct, 1)}%</strong> (+${fmt(mA.wake_split_rpm, 0)} RPM)</span>
-        ${mB ? `<span>Wake Split B: <strong style="color:var(--accent-b)">+${fmt(mB.wake_split_pct, 1)}%</strong></span>` : `<span>Roll Accel: <strong style="color:var(--text)">${fmt(mA.max_roll_accel_deg_s2, 0)}°/s²</strong></span>`}
+      <div class="chart-foot">
+        <span>d_x/m A: <strong style="color:var(--accent-a)">${fmt(mA.dxm_total_20, 2)} s⁻¹</strong> · Vterm <strong style="color:var(--accent-a)">${fmt(mA.v_term_idle_ms, 1)} m/s</strong> · Wake +${fmt(mA.wake_split_pct, 1)}%</span>
+        ${mB ? `<span>d_x/m B: <strong style="color:var(--accent-b)">${fmt(mB.dxm_total_20, 2)} s⁻¹</strong> · Vterm <strong style="color:var(--accent-b)">${fmt(mB.v_term_idle_ms, 1)} m/s</strong></span>` : `<span>P/D <strong>${fmt(mA.prop_pitch_ratio, 2)}</strong> · v0 <strong>${fmt(mA.prop_v_zero_kmh, 0)} km/h</strong></span>`}
       </div>
     </div>
   `;
+
+  drawSpectrogramCanvas('specCanvasA', cA.noise_spectrogram, '#38bdf8');
+  if (qB && cB?.noise_spectrogram) {
+    drawSpectrogramCanvas('specCanvasB', cB.noise_spectrogram, '#fb923c');
+  }
 }
 
 function renderBbl(qA, qB) {
@@ -738,7 +1304,7 @@ function renderAll() {
   document.getElementById('selA').value = String(state.idxA);
   document.getElementById('selB').value = String(state.idxB);
   const qA = REPORT.quads[state.idxA];
-  const qB = (state.idxB >= 0 && state.idxB !== state.idxA) ? REPORT.quads[state.idxB] : null;
+  const qB = getQuadB();
   renderFleet();
   renderKPIs(qA, qB);
   renderChecks(qA, qB);

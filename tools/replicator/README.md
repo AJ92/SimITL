@@ -165,10 +165,11 @@ python tools/replicator/test_rotor_aero.py \
 ```
 
 **What it checks (5.1" 6S 620 g reference quad):**
-1. **Horizontal Prop Drag (H-Force, `C_H = 0.15`, 20 m/s lateral slide):** ~3.95 N at idle (preserves freestyle float), scaling to ~6.58 N at mid throttle and ~8.12 N at high throttle (~2.0× idle, ~1.3 g lateral grip).
-2. **Negative-Inflow Windmill Brake (`cdDisk = 0.08..0.40`, −15 m/s vertical drop):** ~5.05 N stopped props vs. ~6.20–6.79 N spinning/idling props.
-3. **Trailing-Motor Wake Obscuration (20 m/s forward slide, closed-loop PID):** rear motors spin ~5–16% faster than front motors (~+1,574 RPM / +9.2%) to hold attitude.
-4. **8 kHz Throughput (80,000 steps = 10 s sim):** checks `> 15×` real-time (typically ~40× real-time / ~3 µs per step).
+1. **Horizontal Prop Drag (Glauert H-Force, `C_H = 0.05`, 20 m/s lateral slide):** ~3.5 N at idle (preserves freestyle float), scaling cleanly to mid and high throttle without double-counting frame drag.
+2. **Negative-Inflow Windmill Brake (`cdDisk = 0.03..0.15`, −15 m/s vertical drop):** ~4.69 N stopped props vs. ~5.19–5.36 N spinning/idling props.
+3. **Trailing-Motor Wake Obscuration (20 m/s forward slide, closed-loop PID):** rear motors spin ~5–16% faster than front motors (~+1,500 RPM / +8.8%) to hold attitude.
+4. **3D Diagonal Frame Drag (`L2²` smooth projection, 20 m/s disarmed):** verifies `dot(frameDragArea, local_dir * local_dir)` matches the smooth `(Ax+Ay+Az)/3` area with zero L1 brick bulge.
+5. **8 kHz Throughput (80,000 steps = 10 s sim):** checks `> 15×` real-time (typically ~37–40× real-time / ~3 µs per step).
 
 ### 5. Quadcopter Diagnostics & Comparison Dashboard (`quad_dashboard.py`)
 

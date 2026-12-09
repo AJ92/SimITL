@@ -9,15 +9,19 @@ What it extrapolates (anchored to the measured quad):
   - motorI0          : Small realistic idle current scaled by motor mass (0.25-0.80 A).
   - propPitch, propMaxRpm &
     propThrustFactor : Pure quadratic static thrust curve (b = 0) scaled by
-                       D^4 * (P/D)^0.65, propMaxRpm with 1.28x static RPM headroom,
-                       and pitch-speed-anchored forward-flight dropoff (x, y).
-  - propTorqueFactor : Scaled by D * (P/D)^0.5 from the measured prop.
+                       D^4 * (P/D_eff)^0.65 with smooth high-pitch blade-stall
+                       saturation above P/D > 0.85 (e.g. 3x4x3), propMaxRpm
+                       with 1.28x static RPM headroom, and stall-limited
+                       pitch-speed forward-flight dropoff (x, y).
+  - propTorqueFactor : Scaled by D * (P/D_eff)^0.5 plus a stall profile-drag
+                       penalty for high-pitch blades (P/D > 0.85).
   - propInertia      : Decomposed into motor bell inertia + blade inertia
                        (I_blade = c_blade * m_prop * R^2), then recomposed.
   - propHarmonic1/2  : Replaces uncalibrated 0.10/0.30 placeholders with measured
                        gyro harmonic amplitudes (preserves already-tuned values).
-  - batInternalR     : Pack internal resistance (Ohms) scaled from measured R_pack by
-                       (Ns/4) * (C_ref/C_mAh) (0.75x for 6S+ high-C packs).
+  - batInternalR     : Physical pack + connector/ESC-bus IR in Ohms:
+                       Ns * R_cell(mAh) + R_conn (8 mOhm XT30 <= 850mAh,
+                       5 mOhm XT60 > 850mAh; 0.60x cell IR for 6S+ high-C packs).
 
 What it intentionally leaves untouched:
   - motorKV, motorRth, motorCth, motorMaxT, motorImbalance, mass
@@ -55,6 +59,26 @@ def _bell_inertia(motor_mass_kg: float, stator_d_mm: float) -> float:
     m_bell = 0.35 * motor_mass_kg
     r_bell = (stator_d_mm * 0.5 + 2.0) * 1e-3
     return 0.8 * m_bell * (r_bell ** 2)
+
+
+def _effective_pitch_ratio(pd: float) -> Tuple[float, float]:
+    """Return (pd_eff, stall_drag_mult) accounting for high-pitch blade stall.
+
+    Standard FPV props (P/D <= 0.85) operate below root/mid-span stall and pass
+    through unchanged. Extreme high-pitch props (e.g. 3x4x3 with P/D = 1.33)
+    saturate in effective lift/pitch speed while paying a profile-drag penalty.
+    """
+    if pd <= 0.85:
+        return pd, 1.0
+    excess = pd - 0.85
+    pd_eff = 0.85 + 0.14 * math.tanh(excess / 0.25)
+    stall_drag_mult = 1.0 + 0.50 * excess
+    return pd_eff, stall_drag_mult
+
+
+def _connector_ir(cap_mah: float) -> float:
+    """Typical pigtail + connector + ESC bus resistance (XT30 <= 850mAh, XT60 > 850mAh)."""
+    return 0.008 if cap_mah <= 850.0 else 0.005
 
 
 def _eval_quad(q: dict, m: dict, p: dict, b: dict) -> Dict[str, float]:
@@ -99,7 +123,7 @@ def _eval_quad(q: dict, m: dict, p: dict, b: dict) -> Dict[str, float]:
 def extrapolate_bundle(
     anchor: QuadConfigBundle,
     target: QuadConfigBundle,
-    anchor_r_pack: float = 0.023,
+    anchor_r_pack: float = 0.040,
     anchor_esc_r: float = 0.060,
 ) -> Tuple[dict, dict, dict, float]:
     """Compute extrapolated (motor_updates, prop_updates, battery_updates, r_pack) for target."""
@@ -141,21 +165,30 @@ def extrapolate_bundle(
         "motorI0": round(max(0.25, min(0.80, 0.35 * (float(m0["mass"]) / 0.019))), 2),
     }
 
-    # 2. Battery (pack internal resistance in Ohms)
-    c_factor = 0.75 if int(b0["batCellCount"]) >= 6 else 1.0
-    r_pack = anchor_r_pack * (float(b0["batCellCount"]) / ref_cells) * (ref_cap / float(b0["batCapacity"])) * c_factor
+    # 2. Battery (pack + connector/ESC-bus internal resistance in Ohms)
+    ref_r_conn = _connector_ir(ref_cap)
+    ref_r_cell = max(0.002, (anchor_r_pack - ref_r_conn) / max(ref_cells, 1.0))
+    tgt_cells = float(b0["batCellCount"])
+    tgt_cap = float(b0["batCapacity"])
+    c_factor = 0.60 if int(b0["batCellCount"]) >= 6 else 1.0
+    r_pack = tgt_cells * (ref_r_cell * (ref_cap / tgt_cap) * c_factor) + _connector_ir(tgt_cap)
     battery_updates = {
         "batInternalR": round(r_pack, 4),
     }
 
-    # 3. Propeller
+    # 3. Propeller (with high-pitch blade-stall saturation above P/D > 0.85)
+    ref_pd_eff, ref_stall_mult = _effective_pitch_ratio(ref_pit_in / ref_d_in)
+    tgt_pd_eff, tgt_stall_mult = _effective_pitch_ratio(pit_in / d_in)
+    pit_eff_in = d_in * tgt_pd_eff
+
     i_new = _bell_inertia(float(m0["mass"]), sd) + ref_c_blade * float(p0["mass"]) * (r_prop ** 2)
     tf_new = (
         float(ref_p["propTorqueFactor"])
         * (d_in / ref_d_in)
-        * (((pit_in / d_in) / (ref_pit_in / ref_d_in)) ** 0.5)
+        * ((tgt_pd_eff / ref_pd_eff) ** 0.5)
+        * (tgt_stall_mult / ref_stall_mult)
     )
-    kt_dim = ref_a_quad * ((d_in / ref_d_in) ** 4.0) * (((pit_in / d_in) / (ref_pit_in / ref_d_in)) ** 0.65)
+    kt_dim = ref_a_quad * ((d_in / ref_d_in) ** 4.0) * ((tgt_pd_eff / ref_pd_eff) ** 0.65)
 
     # Estimate static full-throttle RPM at 4.0 V/cell to give propMaxRpm 1.28x forward-flight headroom
     m_tmp = dict(m0); m_tmp.update(motor_updates)
@@ -168,7 +201,8 @@ def extrapolate_bundle(
     rpm0_est = _eval_quad(target.quad, m_tmp, p_tmp, b_tmp)["rpm"]
     new_max_rpm = round(max(rpm0_est * 1.28, 10000.0), -2)
     new_z = kt_dim * (new_max_rpm ** 2)
-    v0_ms = max(5.0, 1.12 * (pit_in * 0.0254) * (new_max_rpm / 60.0))
+    # Use effective (stall-limited) aerodynamic pitch for forward-flight unloading speed
+    v0_ms = max(5.0, 1.12 * (pit_eff_in * 0.0254) * (new_max_rpm / 60.0))
 
     ptf = {
         "x": round(-0.45 * new_z / (v0_ms * v0_ms), 6),
@@ -199,7 +233,7 @@ def main() -> None:
     parser.add_argument("--anchor", required=True, help="Path to measured anchor quad JSON (e.g. vtx-slayer-one-4-measured.json)")
     parser.add_argument("--quads", nargs="*", default=None, help="Specific target quad JSON paths (omit to process all built-in quads in the same folder)")
     parser.add_argument("--suffix", default="extrapolated", help="Suffix for generated configs (default: extrapolated)")
-    parser.add_argument("--anchor-r-pack", type=float, default=None, help="Override anchor pack internal resistance in Ohms (default: batInternalR from anchor battery or 0.023)")
+    parser.add_argument("--anchor-r-pack", type=float, default=None, help="Override anchor pack internal resistance in Ohms (default: batInternalR from anchor battery or 0.040)")
     parser.add_argument("--dry-run", action="store_true", help="Print before/after preview without writing any JSON files")
     args = parser.parse_args()
 
@@ -207,7 +241,7 @@ def main() -> None:
     anchor_r_pack = (
         args.anchor_r_pack
         if args.anchor_r_pack is not None
-        else float(anchor.battery.get("batInternalR", 0.023))
+        else float(anchor.battery.get("batInternalR", 0.040))
     )
 
     if args.quads:

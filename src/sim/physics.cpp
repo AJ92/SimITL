@@ -53,6 +53,7 @@ namespace SimITL{
       mSimState->motorsState[i].position[1] = mSimState->stateInit.quadMotorPos[i].y;
       mSimState->motorsState[i].position[2] = mSimState->stateInit.quadMotorPos[i].z;
       mSimState->motorsState[i].temp        = mSimState->stateInit.ambientTemp;
+      mPwmDelay[i].clear();
     }
 
     initRotorAeroParams();
@@ -83,8 +84,8 @@ namespace SimITL{
     return mMaxInducedVel * (std::abs(rpm) / maxRpm);
   }
 
-  float Physics::motorWakeInflow(int motorIndex, const vec3& localVPerp, float vPerpSpeed, float avgInducedVel) const {
-    if (vPerpSpeed <= 0.5f || avgInducedVel <= 0.01f) {
+  float Physics::motorWakeInflow(int motorIndex, const vec3& localVPerp, float vPerpSpeed, float signedInflow, float leadingInducedVel) const {
+    if (vPerpSpeed <= 0.5f || leadingInducedVel <= 0.01f) {
       return 0.0f;
     }
     const float invSpeed = 1.0f / vPerpSpeed;
@@ -99,8 +100,16 @@ namespace SimITL{
     }
 
     const float rearFraction = -alongFlow;
-    const float wakeSweep = vPerpSpeed / (vPerpSpeed + 6.0f);
-    return 0.25f * wakeSweep * rearFraction * avgInducedVel;
+    // Smooth ramp from 0 at vPerpSpeed = 0.5 m/s so crossing the threshold never causes a step jump.
+    const float vEff = vPerpSpeed - 0.5f;
+    const float wakeSweep = vEff / (vEff + 5.5f);
+    // Wake-skew axial gate: cos^2(alpha) = v_perp^2 / (v_perp^2 + v_axial^2).
+    // Full effect in a level slide (signedInflow ~ 0); attenuates smoothly to 0 in steep
+    // climbs, vertical drops, or inverted high-speed dives where axial flow sweeps the
+    // leading wake away from the rotor disk plane.
+    const float vPerp2 = vPerpSpeed * vPerpSpeed;
+    const float axialGate = vPerp2 / (vPerp2 + signedInflow * signedInflow);
+    return 0.25f * wakeSweep * axialGate * rearFraction * leadingInducedVel;
   }
 
   float Physics::propWindmillDrag(float rpm, float signedInflow) const {
@@ -111,18 +120,26 @@ namespace SimITL{
     const float vUp = -signedInflow;
     const float omega = std::abs(rpm) * (2.0f * static_cast<float>(M_PI) / 60.0f);
     const float tipSpeedRatio = (omega * mPropRadius) / (vUp + 0.5f);
-    // Stopped prop: blade planform drag (~0.08). Actively spinning/braking prop: windmill-brake state (up to ~0.40).
-    // Kept moderate so it layers cleanly on top of frameDragArea.y without making falls feel over-damped.
-    const float cdDisk = 0.08f + 0.32f * (tipSpeedRatio / (tipSpeedRatio + 1.0f));
+    // Stopped prop: blade planform drag (~0.03). Actively spinning/braking prop: windmill-brake state (up to ~0.15).
+    // Kept light so it layers cleanly on top of frameDragArea.y without making lightweight racers feel floaty in drops.
+    const float cdDisk = 0.03f + 0.12f * (tipSpeedRatio / (tipSpeedRatio + 1.0f));
     return 0.5f * AIR_RHO * vUp * vUp * mPropDiskArea * cdDisk;
   }
 
-  vec3 Physics::propHorizontalDrag(float rpm, const vec3& vPerp) const {
-    // In-plane rotor H-force (ram drag + advancing/retreating blade profile drag): F_H = -C_H * rho * A * v_i * v_perp.
-    // C_H = 0.15 accounts for Glauert edgewise induced-velocity rolloff and matches flight-ID rotor drag (d_x/m ~ 0.15 s^-1 at hover).
-    constexpr float kHForceCoeff = 0.15f;
-    const float vi = propInducedVel(rpm);
-    const float dragGain = kHForceCoeff * AIR_RHO * mPropDiskArea * vi;
+  vec3 Physics::propHorizontalDrag(float rpm, float signedInflow, const vec3& vPerp) const {
+    const float vi0 = propInducedVel(rpm);
+    if (vi0 <= 1e-4f) {
+      return {0.0f, 0.0f, 0.0f};
+    }
+    // Glauert edgewise induced-velocity rolloff: vi = vi0^2 / sqrt(v_perp^2 + (max(0, v_axial) + vi0)^2).
+    // Prevents linear H-force blow-up at 20-35 m/s racing speeds & high RPM, keeping flight-ID d_x/m ~ 0.10-0.18 s^-1.
+    const float vAx = std::max(0.0f, signedInflow);
+    const float vPerp2 = length2(vPerp);
+    const float denom = std::sqrt(vPerp2 + (vAx + vi0) * (vAx + vi0));
+    const float viEff = (vi0 * vi0) / std::max(denom, 1e-4f);
+
+    constexpr float kHForceCoeff = 0.05f;
+    const float dragGain = kHForceCoeff * AIR_RHO * mPropDiskArea * viEff;
     return vPerp * (-dragGain);
   }
 
@@ -352,22 +369,24 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     const float reverseFactor = (rpm < 0.0f) ? 0.61f : 1.0f;
     const float absRpm  = std::abs(rpm);
 
-    // max thrust vs velocity:
-    auto propF = mSimState->stateInit.propThrustFactor.x * vel * vel +
-                 mSimState->stateInit.propThrustFactor.y * vel +
-                 mSimState->stateInit.propThrustFactor.z;
+    const float v = std::max(0.0f, vel);
+    // max thrust vs velocity: allow smooth negative continuation past propF == 0 so thrust
+    // when |rpm| > propMaxRpm tapers continuously to 0 at RPM-scaled pitch speed instead of
+    // dropping across a hard step cliff (which causes violent RPM chatter in inverted dives).
+    const auto propF = mSimState->stateInit.propThrustFactor.x * v * v +
+                       mSimState->stateInit.propThrustFactor.y * v +
+                       mSimState->stateInit.propThrustFactor.z;
 
     const auto max_rpm = std::max(mSimState->stateInit.propMaxRpm, 0.01f);
     const auto prop_a = mSimState->stateInit.propAFactor;
-    propF = std::max(0.0f, propF);
 
     // thrust vs rpm (and max thrust), computed on |rpm| so the curve is
     // mirrored symmetrically for reverse rotation
     const auto b = (propF - prop_a * max_rpm * max_rpm ) / max_rpm;
     auto result = b * absRpm + prop_a * absRpm * absRpm;
-    // Prevent phantom thrust in either spin direction (forward or bidirectional DShot reverse)
-    // when high-speed unloading pushes |rpm| above max_rpm after propF has dropped to zero.
-    if (propF <= 0.0f && result > 0.0f) {
+    // Clamp to non-negative: high forward inflow unloads thrust smoothly to 0 N
+    // rather than producing negative thrust/torque that artificially spins motors up.
+    if (result < 0.0f) {
       result = 0.0f;
     }
 
@@ -607,12 +626,27 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     const vec3 localVPerp = xform_inv(rotation, vPerp);
     const float vPerpSpeed = length(vPerp);
 
-    // Mean induced velocity across all 4 rotors for trailing-motor wake obscuration
-    float avgInducedVel = 0.0f;
-    for (int i = 0; i < 4; i++) {
-      avgInducedVel += propInducedVel(motors[i].rpm);
+    // Weighted induced velocity of leading rotors (alongFlow > 0) for trailing-motor wake obscuration.
+    // Using only leading rotors avoids trailing motors feeding back into their own wake.
+    float leadingInducedVel = 0.0f;
+    if (vPerpSpeed > 0.5f) {
+      const float invSpeed = 1.0f / vPerpSpeed;
+      const float dirX = localVPerp[0] * invSpeed;
+      const float dirZ = localVPerp[2] * invSpeed;
+      float weightSum = 0.0f;
+      float weightedVi = 0.0f;
+      for (int i = 0; i < 4; i++) {
+        const auto& pos = mSimState->stateInit.quadMotorPos[i];
+        const float along = clamp((pos.x * dirX + pos.z * dirZ) / mMotorArmRadiusXZ, -1.0f, 1.0f);
+        if (along > 0.0f) {
+          weightedVi += along * propInducedVel(motors[i].rpm);
+          weightSum += along;
+        }
+      }
+      if (weightSum > 1e-4f) {
+        leadingInducedVel = weightedVi / weightSum;
+      }
     }
-    avgInducedVel *= 0.25f;
 
     const auto ambientTemp = mSimState->stateInit.ambientTemp;
     // prevent div by 0 
@@ -681,8 +715,15 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       }
       else{
         //delayed response
-        // 1. Push the fresh PWM command into the history buffer
-        motors[i].pwmHistory.push_back(motors[i].pwm);
+        auto& pwmBuf = mPwmDelay[i];
+        // 1. Push the fresh PWM command into the internal ring buffer
+        if (pwmBuf.count == PwmDelayBuffer::kCapacity) {
+            pwmBuf.head = (pwmBuf.head + 1) % PwmDelayBuffer::kCapacity;
+            pwmBuf.count--;
+        }
+        const size_t pwmTail = (pwmBuf.head + pwmBuf.count) % PwmDelayBuffer::kCapacity;
+        pwmBuf.samples[pwmTail] = motors[i].pwm;
+        pwmBuf.count++;
 
         // 2. The ESC latency: a DShot600 frame (27 us), the ESC's control loop and
         // one PWM period, about 0.3 ms in all. 2 ms with the 100 Hz filter below
@@ -690,12 +731,16 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
         constexpr float esc_delay_seconds = 0.0003f;
         size_t delay_samples = static_cast<size_t>(esc_delay_seconds / std::max(dt, 0.000001));
         if (delay_samples < 1) delay_samples = 1;
+        if (delay_samples >= PwmDelayBuffer::kCapacity) {
+            delay_samples = PwmDelayBuffer::kCapacity - 1;
+        }
 
         // 3. Extract the delayed PWM value once the buffer is full
         float delayed_pwm = motors[i].pwm;
-        while (motors[i].pwmHistory.size() > delay_samples) {
-            delayed_pwm = motors[i].pwmHistory.front();
-            motors[i].pwmHistory.pop_front();
+        while (pwmBuf.count > delay_samples) {
+            delayed_pwm = pwmBuf.samples[pwmBuf.head];
+            pwmBuf.head = (pwmBuf.head + 1) % PwmDelayBuffer::kCapacity;
+            pwmBuf.count--;
         }
 
         // 4. Feed the delayed PWM into the low-pass filter (which simulates inductive rise time:
@@ -721,7 +766,7 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       // Mirrors cleanly for bidirectional DShot reverse spin (rpm < 0).
       const float inflowDir = (rpm < 0.0f) ? -1.0f : 1.0f;
       const float signedInflow = inflowDir * axialVel;
-      const float wakeInflow = motorWakeInflow(i, localVPerp, vPerpSpeed, avgInducedVel);
+      const float wakeInflow = motorWakeInflow(i, localVPerp, vPerpSpeed, signedInflow, leadingInducedVel);
       const float velMotor = std::max(0.0f, signedInflow) + wakeInflow;
 
       // Upward flow through the disk (windmill state) slightly unloads aerodynamic drag torque on the motor.
@@ -765,22 +810,25 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       float currentAbs = std::abs(current);
       float thrust = propThrust(rpm, velMotor) * propHealthFactor * groundEffect * propwashEffect * propDamageEffect;
 
-      // 1. HEAT GENERATION FIX
-      // Only ~35% of the system ESR (motorR) is inside the copper stator. 
-      // The rest of the resistance is the ESC and Battery, which don't heat the motor.
-      float phaseR = R * 0.35f; 
+      // 1. HEAT GENERATION
+      // Battery internal resistance is modeled separately (batInternalR), so motorR only
+      // contains stator copper winding resistance plus ~50 mOhm of ESC FET + motor wire overhead.
+      // Subtracting ESC/wire overhead ensures high-resistance micro stators (e.g. 1404) retain
+      // a realistically higher copper heating fraction than large low-R 2208 stators, while the
+      // 0.58 factor reflects effective active-phase copper dissipation under PWM commutation.
+      const float statorR = std::max(R * 0.45f, R - 0.050f);
+      const float phaseR = statorR * 0.58f;
 
-      // Calculate real-world heat generation
-      // I^2 * R handles copper losses (dominant heat source). 
-      // We add a flat 5% of total power (currentAbs * vbat * 0.05f) to account for Iron and Eddy Current losses.
+      // I^2 * R handles stator copper losses (dominant heat source), plus ~5% of electrical
+      // input power for stator iron / eddy-current & hysteresis core losses.
       float heatGenerated = (current * current * phaseR) + (currentAbs * vbat * 0.05f);
 
-     // 2. CONVECTIVE COOLING MULTIPLIER
-      // Airflow dramatically increases the motor's ability to shed heat to the environment.
-      // Base cooling is 1.0x (sitting still on a desk). 
-      // Airspeed and propwash (thrust) dynamically scale up the heat dissipation.
-      float airspeedCooling = speed * 0.5f;
-      float propwashCooling = thrust * 0.5f * (1.0f - state.propDamage[i]); // damage reduces cooling
+      // 2. CONVECTIVE COOLING MULTIPLIER
+      // Forced convection over a cylindrical motor bell scales as Nu ~ sqrt(Re) ~ sqrt(v),
+      // yielding ~8-10x still-air cooling at 25-35 m/s racing speeds rather than unrealistic
+      // 20-25x linear scaling that prevented motors from ever overheating in flight.
+      float airspeedCooling = 1.15f * std::sqrt(std::max(0.0f, speed));
+      float propwashCooling = 0.85f * std::sqrt(std::max(0.0f, thrust)) * (1.0f - state.propDamage[i]);
       float coolingMultiplier = 1.0f + airspeedCooling + propwashCooling;
 
       // 3. HEAT DISSIPATED TO ENVIRONMENT
@@ -851,7 +899,9 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
 
     vec3 frameDragArea;
     copy(frameDragArea, mSimState->stateInit.frameDragArea);
-    float areaLinear = dot(frameDragArea, abs(local_dir));
+    // Smooth quadratic area projection: bounded in [min(Ax,Ay,Az), max(Ax,Ay,Az)] and exact for a sphere.
+    // Avoids the L1 solid-brick bulge (+35% at 45 deg pitch, +68% in 3D corners) of dot(area, abs(local_dir)).
+    float areaLinear = dot(frameDragArea, local_dir * local_dir);
 
     vec3 dragDir = dir * 0.5f * AIR_RHO * vel2 * mSimState->stateInit.frameDragConstant;
     vec3 dragLinear = dragDir * areaLinear;
@@ -868,7 +918,7 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       const float inflowDir = (motors[i].rpm < 0.0f) ? -1.0f : 1.0f;
       const float windmillDrag = propWindmillDrag(motors[i].rpm, inflowDir * axialVel) * healthScale;
       const vec3 axialForce = upAxis * (motors[i].thrust + inflowDir * windmillDrag);
-      const vec3 hForce = propHorizontalDrag(motors[i].rpm, vPerp) * healthScale;
+      const vec3 hForce = propHorizontalDrag(motors[i].rpm, inflowDir * axialVel, vPerp) * healthScale;
 
       motorAeroForces[i] = axialForce + hForce;
       total_force = total_force + motorAeroForces[i];
@@ -910,7 +960,7 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
 
     // TUNE THIS: Dynamically scale tumbling tightness based on quad mass.
     // Prevents small/light quads from washing out at high speeds.
-    const float porosity = 0.1f;
+    const float porosity = 0.066f;
     float tumbling_tightness = mSimState->stateInit.quadMass * porosity; 
     local_aero_torque = local_aero_torque * (0.5f * AIR_RHO * mSimState->stateInit.frameDragConstant * motorDist * tumbling_tightness);
 
@@ -1031,5 +1081,8 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
     mSimState->acceleration = {0.0f, 0.0f, 0.0f};
     mSimState->stateInput.linearVelocity = {0.0f, 0.0f, 0.0f};
     mSimState->stateInput.angularVelocity = {0.0f, 0.0f, 0.0f};
+    for (auto& buf : mPwmDelay) {
+      buf.clear();
+    }
   }
 }

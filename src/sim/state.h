@@ -6,7 +6,6 @@
 
 #include <array>
 #include <cstdint>
-#include <deque>
 
 
 namespace SimITL{
@@ -75,9 +74,6 @@ namespace SimITL{
     // motor status flags
     // \see MotorStatus
     int32_t status = 0;
-
-    // History queue to hold previous PWM frames for transport delay
-    std::deque<float> pwmHistory;
   };
 
   struct BatteryState {

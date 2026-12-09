@@ -8,14 +8,15 @@ copy of an existing EEPROM, and verifies the three rotor aerodynamic effects in
 src/sim/physics.cpp plus 8 kHz simulation throughput:
 
   1. Horizontal Prop Drag (Rotor H-Force):
-       In a 20 m/s lateral slide, in-plane drag F_H = -C_H * rho * A * v_i * v_perp
-       (C_H = 0.15, tuned for Glauert edgewise v_i rolloff & flight-ID d_x/m ~ 0.15 s^-1)
-       scales linearly with RPM. Idle throttle preserves freestyle float (~3.9 N),
-       while mid/high throttle adds natural cornering bite (~6.6-8.1 N, ~1.7-2.1x).
+       In a 20 m/s lateral slide, in-plane drag F_H = -C_H * rho * A * v_i_eff * v_perp
+       (C_H = 0.05 with Glauert edgewise v_i rolloff, rotor d_x/m ~ 0.07-0.10 s^-1)
+       scales with RPM while rolling off at high speed without double-counting frame drag.
+       Idle throttle preserves freestyle float (~3.4 N), while mid/high throttle adds
+       natural cornering bite (~4.0-4.4 N).
   2. Negative-Inflow Windmill Brake Drag:
        In a -15 m/s vertical drop (upward inflow through the rotor disk),
-       stopped props add blade planform drag (cd=0.08, ~5.0 N total with frame),
-       whereas spinning/idling props enter the windmill-brake state (cd up to 0.40, ~6.2-6.8 N).
+       stopped props add light blade planform drag (cd=0.03, ~4.7 N total with frame),
+       whereas spinning/idling props enter the windmill-brake state (cd up to 0.15, ~5.2-5.4 N).
   3. Trailing-Motor Wake Obscuration:
        In a 20 m/s forward slide (+Z), rear motors ingest downwash wake from
        the leading rotors. Under Betaflight closed-loop attitude hold, the PID
@@ -39,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import math
 import os
 import pathlib
 import platform
@@ -333,10 +335,10 @@ def run_tests(lib: ctypes.CDLL, eeprom_src: pathlib.Path) -> bool:
 
         # ------------------------------------------------------------------
         # TEST 1: Horizontal Prop Drag (H-Force) — 20 m/s Lateral Slide (+X)
-        # Expected for 5.1" 620 g quad (C_H = 0.15, frame drag alone ~3.5 N):
-        #   Idle (~2k RPM):    F_lat ~ 3.6-4.5 N  (preserves freestyle float)
-        #   Mid  (~17.7k RPM): F_lat ~ 5.8-7.4 N  (~1.6-1.8x idle)
-        #   High (~24.8k RPM): F_lat ~ 7.2-9.2 N  (~2.0x idle, ~1.3 g bite)
+        # Expected for 5.1" 620 g quad (Glauert C_H = 0.05, frame drag alone ~3.5 N):
+        #   Idle (~2k RPM):    F_lat ~ 3.3-4.1 N  (preserves freestyle float)
+        #   Mid  (~17.7k RPM): F_lat ~ 4.0-4.8 N  (> 1.12x idle)
+        #   High (~24.8k RPM): F_lat ~ 4.4-5.5 N  (> 1.08x mid)
         # ------------------------------------------------------------------
         print("\n=== TEST 1: Horizontal Prop Drag (H-Force) in 20 m/s Lateral Slide ===")
         f_lat_by_thr: dict[str, float] = {}
@@ -359,24 +361,24 @@ def run_tests(lib: ctypes.CDLL, eeprom_src: pathlib.Path) -> bool:
             )
 
         check(
-            3.5 <= f_lat_by_thr["idle"] <= 4.6,
-            f"Idle lateral drag preserves float (F_lat={f_lat_by_thr['idle']:.2f} N in [3.5, 4.6])",
+            3.2 <= f_lat_by_thr["idle"] <= 4.1,
+            f"Idle lateral drag preserves float (F_lat={f_lat_by_thr['idle']:.2f} N in [3.2, 4.1])",
         )
         check(
-            f_lat_by_thr["mid"] > f_lat_by_thr["idle"] * 1.5,
-            f"Mid-throttle H-force > 1.5x idle ({f_lat_by_thr['mid']:.2f} N vs {f_lat_by_thr['idle']:.2f} N)",
+            f_lat_by_thr["mid"] > f_lat_by_thr["idle"] * 1.12,
+            f"Mid-throttle H-force > 1.12x idle ({f_lat_by_thr['mid']:.2f} N vs {f_lat_by_thr['idle']:.2f} N)",
         )
         check(
-            f_lat_by_thr["high"] > f_lat_by_thr["mid"] * 1.15,
+            f_lat_by_thr["high"] > f_lat_by_thr["mid"] * 1.08,
             f"High-throttle H-force scales above mid ({f_lat_by_thr['high']:.2f} N vs {f_lat_by_thr['mid']:.2f} N)",
         )
 
         # ------------------------------------------------------------------
         # TEST 2: Negative-Inflow Windmill Drag — -15 m/s Vertical Drop
-        # Expected for 5.1" 620 g quad (frame bottom drag alone = 4.44 N, cdDisk = 0.08..0.40):
-        #   Disarmed (0 RPM):      F_drag ~ 4.8-5.5 N (frame + stopped blade planform)
-        #   Armed Idle (~2k RPM):  F_drag ~ 5.8-6.7 N (+1.0-1.3 N windmill-brake drag)
-        #   Armed Low (~9.5k RPM): F_drag ~ 6.3-7.4 N (approaching full disk brake)
+        # Expected for 5.1" 620 g quad (frame bottom drag alone = 4.44 N, cdDisk = 0.03..0.15):
+        #   Disarmed (0 RPM):      F_drag ~ 4.5-5.1 N (frame + light stopped blade planform)
+        #   Armed Idle (~2k RPM):  F_drag ~ 4.9-5.6 N (+0.4-0.6 N windmill-brake drag)
+        #   Armed Low (~9.5k RPM): F_drag ~ 5.1-5.8 N (approaching windmill-brake plateau)
         # ------------------------------------------------------------------
         print("\n=== TEST 2: Negative-Inflow Windmill Drag in -15 m/s Vertical Drop ===")
         f_drag_by_state: dict[str, float] = {}
@@ -404,12 +406,12 @@ def run_tests(lib: ctypes.CDLL, eeprom_src: pathlib.Path) -> bool:
             )
 
         check(
-            4.7 <= f_drag_by_state["disarmed"] <= 5.6,
-            f"Stopped-prop drop drag in [4.7, 5.6] N (got {f_drag_by_state['disarmed']:.2f} N)",
+            4.4 <= f_drag_by_state["disarmed"] <= 5.2,
+            f"Stopped-prop drop drag in [4.4, 5.2] N (got {f_drag_by_state['disarmed']:.2f} N)",
         )
         check(
-            f_drag_by_state["idle"] > f_drag_by_state["disarmed"] + 0.8,
-            f"Armed idle windmill brake adds > 0.8 N over stopped ({f_drag_by_state['idle']:.2f} vs {f_drag_by_state['disarmed']:.2f} N)",
+            f_drag_by_state["idle"] > f_drag_by_state["disarmed"] + 0.3,
+            f"Armed idle windmill brake adds > 0.3 N over stopped ({f_drag_by_state['idle']:.2f} vs {f_drag_by_state['disarmed']:.2f} N)",
         )
         check(
             f_drag_by_state["low"] > f_drag_by_state["idle"],
@@ -442,10 +444,40 @@ def run_tests(lib: ctypes.CDLL, eeprom_src: pathlib.Path) -> bool:
         )
 
         # ------------------------------------------------------------------
-        # TEST 4: 8 kHz Real-Time Performance Benchmark (80,000 steps = 10 s)
+        # TEST 4: Smooth Quadratic (L2^2) 3D Diagonal Frame Drag (No L1 Bulge)
+        # Disarmed at 20 m/s along (+1, +1, +1)/sqrt(3): signedInflow > 0 so
+        # windmill drag = 0 and H-force = 0 (0 RPM).
+        # L2^2 area = (Ax + Ay + Az)/3 = (0.012 + 0.026 + 0.012)/3 = 0.01667 m^2
+        # => expected F_drag = 0.5 * 1.225 * 400 * 1.2 * 0.01667 = 4.90 N
+        # (old L1 brick gave 0.577 * 0.050 -> 8.49 N, +73% higher!).
+        # ------------------------------------------------------------------
+        print("\n=== TEST 4: 3D Diagonal Frame Drag (L2^2 Smooth Projection, Disarmed) ===")
+        inp.rcData[4] = -1.0  # disarmed (0 RPM -> pure frame drag)
+        inp.rcData[2] = -1.0
+        v_comp = 20.0 / math.sqrt(3.0)
+        out_d0 = hold_state(lib, inp, v_comp, v_comp, v_comp, 250)
+        vx0, vy0, vz0 = out_d0.linearVelocity.x, out_d0.linearVelocity.y, out_d0.linearVelocity.z
+        out_d1 = step_free(lib, inp, 20)
+        ax_d = (out_d1.linearVelocity.x - vx0) / 0.020
+        ay_d = (out_d1.linearVelocity.y - vy0) / 0.020 + 9.81
+        az_d = (out_d1.linearVelocity.z - vz0) / 0.020
+        f_diag = init.quadMass * math.sqrt(ax_d * ax_d + ay_d * ay_d + az_d * az_d)
+        v_mag = math.sqrt(vx0 * vx0 + vy0 * vy0 + vz0 * vz0)
+        area_l2 = (init.frameDragArea.x + init.frameDragArea.y + init.frameDragArea.z) / 3.0
+        f_diag_expected = 0.5 * 1.225 * v_mag * v_mag * init.frameDragConstant * area_l2
+        print(f"  3D diag (v={v_mag:.2f} m/s): measured F_drag={f_diag:.2f} N, expected L2^2={f_diag_expected:.2f} N")
+        check(
+            abs(f_diag - f_diag_expected) < 0.45,
+            f"3D diagonal drag matches smooth L2^2 without L1 bulge ({f_diag:.2f} N vs {f_diag_expected:.2f} N)",
+        )
+
+        # ------------------------------------------------------------------
+        # TEST 5: 8 kHz Real-Time Performance Benchmark (80,000 steps = 10 s)
         # Expected: > 15x real-time (typically 35-50x, ~2.5-3.5 us/step)
         # ------------------------------------------------------------------
-        print("\n=== TEST 4: Performance Benchmark (80,000 8kHz steps = 10s sim) ===")
+        print("\n=== TEST 5: Performance Benchmark (80,000 8kHz steps = 10s sim) ===")
+        inp.rcData[4] = 1.0
+        inp.rcData[2] = 0.0
         inp.delta = 0.010  # 80 physics steps per update call
         inp.contact = 0
         t0 = time.perf_counter()
