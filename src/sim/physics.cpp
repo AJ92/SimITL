@@ -111,14 +111,16 @@ namespace SimITL{
     const float vUp = -signedInflow;
     const float omega = std::abs(rpm) * (2.0f * static_cast<float>(M_PI) / 60.0f);
     const float tipSpeedRatio = (omega * mPropRadius) / (vUp + 0.5f);
-    // Stopped prop: blade planform drag (~0.15). Actively spinning/braking prop: windmill-brake state (up to ~0.70).
-    const float cdDisk = 0.15f + 0.55f * (tipSpeedRatio / (tipSpeedRatio + 1.0f));
+    // Stopped prop: blade planform drag (~0.08). Actively spinning/braking prop: windmill-brake state (up to ~0.40).
+    // Kept moderate so it layers cleanly on top of frameDragArea.y without making falls feel over-damped.
+    const float cdDisk = 0.08f + 0.32f * (tipSpeedRatio / (tipSpeedRatio + 1.0f));
     return 0.5f * AIR_RHO * vUp * vUp * mPropDiskArea * cdDisk;
   }
 
   vec3 Physics::propHorizontalDrag(float rpm, const vec3& vPerp) const {
-    // In-plane rotor H-force (ram drag + advancing/retreating blade profile drag): F_H = -C_H * rho * A * v_i * v_perp
-    constexpr float kHForceCoeff = 0.40f;
+    // In-plane rotor H-force (ram drag + advancing/retreating blade profile drag): F_H = -C_H * rho * A * v_i * v_perp.
+    // C_H = 0.15 accounts for Glauert edgewise induced-velocity rolloff and matches flight-ID rotor drag (d_x/m ~ 0.15 s^-1 at hover).
+    constexpr float kHForceCoeff = 0.15f;
     const float vi = propInducedVel(rpm);
     const float dragGain = kHForceCoeff * AIR_RHO * mPropDiskArea * vi;
     return vPerp * (-dragGain);
