@@ -1,0 +1,24 @@
+{
+    "version": 2,
+    "name": "SProp 3x4x3",
+    "fileName": "sprop-3x4x3",
+    "buildIn": true,
+    "description": "An ultra-durable 3x4x3 propeller delivering insane thrust for 3\" builds. Built tough to handle aggressive flying and push your quad to the limit.",
+    "bladeCount": 3,
+    "propDiameter": 3.0,
+    "propPitch": 4.0,
+    "propMaxRpm": 47100.0,
+    "propAudioPitch": 1.149999976158142,
+    "propAFactor": 4.5845189866611236e-9,
+    "propTorqueFactor": 0.008822999894618988,
+    "propInertia": 8.142289971146965e-7,
+    "propThrustFactor": {
+        "x": -0.0005370000144466758,
+        "y": -0.05860000103712082,
+        "z": 9.519100189208984
+    },
+    "propHarmonic1Amp": 0.08070000261068344,
+    "propHarmonic2Amp": 0.10999999940395355,
+    "mass": 0.002162500051781535,
+    "durability": 1.149999976158142
+}

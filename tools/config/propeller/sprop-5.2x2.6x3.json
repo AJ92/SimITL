@@ -1,0 +1,24 @@
+{
+    "version": 2,
+    "name": "SProp 5.2x2.6x3",
+    "fileName": "sprop-5.2x2.6x3",
+    "buildIn": true,
+    "description": "Slicing through the air like a ninja with a triple-spin combo. More thrust, less drama.",
+    "bladeCount": 3,
+    "propDiameter": 5.099999904632568,
+    "propPitch": 2.5,
+    "propMaxRpm": 34500.0,
+    "propAudioPitch": 0.8949999809265137,
+    "propAFactor": 1.5275489317900792e-8,
+    "propTorqueFactor": 0.00812700018286705,
+    "propInertia": 0.0000031327099350164644,
+    "propThrustFactor": {
+        "x": -0.004443000070750713,
+        "y": -0.22210000455379486,
+        "z": 16.511999130249023
+    },
+    "propHarmonic1Amp": 0.05999999865889549,
+    "propHarmonic2Amp": 0.08699999749660492,
+    "mass": 0.004000000189989805,
+    "durability": 2.0999999046325684
+}

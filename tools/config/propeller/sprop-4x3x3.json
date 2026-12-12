@@ -1,0 +1,24 @@
+{
+    "version": 3,
+    "name": "SProp 4x3x3",
+    "fileName": "sprop-4x3x3",
+    "buildIn": true,
+    "description": "A durable 4x3x3 propeller designed for reliable performance and longevity. Built to withstand the rigors of flight while maintaining smooth and efficient thrust.",
+    "bladeCount": 3,
+    "propDiameter": 4.0,
+    "propPitch": 3.0,
+    "propMaxRpm": 38500.0,
+    "propAudioPitch": 1.0,
+    "propAFactor": 9.339045092815468e-9,
+    "propTorqueFactor": 0.007577000185847282,
+    "propInertia": 0.0000014504170167128905,
+    "propThrustFactor": {
+        "x": -0.0019650000613182783,
+        "y": -0.1315000057220459,
+        "z": 13.097000122070313
+    },
+    "propHarmonic1Amp": 0.040699999779462814,
+    "propHarmonic2Amp": 0.06430000066757202,
+    "mass": 0.00279999990016222,
+    "durability": 1.5
+}

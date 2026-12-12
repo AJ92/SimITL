@@ -1,0 +1,24 @@
+{
+    "version": 3,
+    "name": "SProp 3.5x2.5x3",
+    "fileName": "sprop-3.5x2.5x3",
+    "buildIn": true,
+    "description": "A 3.5x2.5x3 propeller designed for ultra-light 3.5\" builds, delivering high speed and sharp maneuverability—trading some flight time for aggressive performance.",
+    "bladeCount": 3,
+    "propDiameter": 3.5,
+    "propPitch": 2.5,
+    "propMaxRpm": 44700.0,
+    "propAudioPitch": 1.100000023841858,
+    "propAFactor": 4.238600137540516e-9,
+    "propTorqueFactor": 0.00646999990567565,
+    "propInertia": 6.000000212225132e-7,
+    "propThrustFactor": {
+        "x": -0.001357999979518354,
+        "y": -0.08789999783039093,
+        "z": 8.468999862670898
+    },
+    "propHarmonic1Amp": 0.040699999779462814,
+    "propHarmonic2Amp": 0.06430000066757202,
+    "mass": 0.002400000113993883,
+    "durability": 0.5
+}

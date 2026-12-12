@@ -501,7 +501,7 @@ def main() -> None:
         if is_win
         else repo / "build" / "linux" / "install" / "lib" / "simitl" / "libSimITL.so"
     )
-    default_eeprom = repo / "tools" / "simitl-playback" / "config" / "quad" / "vtx-slayer-one-4.bin"
+    default_eeprom = repo / "tools" / "config" / "quad" / "vtx-slayer-one-4.bin"
 
     parser = argparse.ArgumentParser(description="Verify SimITL rotor aerodynamics & 8 kHz throughput.")
     parser.add_argument("--lib", type=pathlib.Path, default=default_lib, help="Path to libSimITL.dll / libSimITL.so")

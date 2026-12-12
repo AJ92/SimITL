@@ -42,7 +42,7 @@ BlackboxData bbPlaybackData;
 uint64_t bbPlaybackFrameIndex = 0;
 
 // Path to the quad configuration JSON (set via CLI or default)
-std::string quadConfigPath = "config/quad/vtx-slayer-one-4.json";
+std::string quadConfigPath = "../config/quad/vtx-slayer-one-4.json";
 
 /// Fast-forward mode: if true, playback runs without sleeping (full speed).
 bool fastForward = false;
@@ -921,7 +921,7 @@ int main(int argc, char* argv[])
       fmt::print("\n");
       fmt::print("Options:\n");
       fmt::print("  -h, --help            Show this help message and exit\n");
-      fmt::print("  --config <path>       Quad config JSON path (default: config/quad/vtx-slayer-one-4.json)\n");
+      fmt::print("  --config <path>       Quad config JSON path (default: ../config/quad/vtx-slayer-one-4.json)\n");
       fmt::print("  --start <sec>         Skip first N seconds of recording\n");
       fmt::print("  --len <sec>           Only play N seconds total from the effective start\n");
       fmt::print("  -ff                   Fast-forward (no sleep between sim steps)\n");

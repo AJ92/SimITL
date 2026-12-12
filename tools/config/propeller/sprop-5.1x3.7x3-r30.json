@@ -1,0 +1,24 @@
+{
+    "version": 2,
+    "name": "SProp 5.1x3.7x3 R30",
+    "fileName": "sprop-5.1x3.7x3-r30",
+    "buildIn": true,
+    "description": "A 5.1x3.7x3 propeller built for extreme thrust and peak performance, perfect for racing quads that demand speed and power.",
+    "bladeCount": 3,
+    "propDiameter": 5.099999904632568,
+    "propPitch": 3.700000047683716,
+    "propMaxRpm": 38500.0,
+    "propAudioPitch": 0.8949999809265137,
+    "propAFactor": 1.799999971296984e-8,
+    "propTorqueFactor": 0.01119999960064888,
+    "propInertia": 0.000006000000212225132,
+    "propThrustFactor": {
+        "x": -0.0026320000179111958,
+        "y": -0.21729999780654907,
+        "z": 26.680500030517578
+    },
+    "propHarmonic1Amp": 0.04500000178813934,
+    "propHarmonic2Amp": 0.06499999761581421,
+    "mass": 0.004000000189989805,
+    "durability": 11.0
+}

@@ -1,0 +1,19 @@
+{
+    "version": 3,
+    "name": "SMax 1404 3800kV",
+    "fileName": "smax-1404-3800kV",
+    "buildIn": true,
+    "description": "A 1404-sized, 3800KV motor optimized for ultra-light builds. Delivers crisp, responsive power while keeping weight to a minimum for agile flight.",
+    "motorKV": 3800.0,
+    "motorR": 0.39500001072883606,
+    "motorI0": 0.25,
+    "motorRth": 48.0,
+    "motorCth": 2.799999952316284,
+    "motorMaxT": 125.0,
+    "motorImbalance": {
+        "x": 16.0,
+        "y": 7.0,
+        "z": 6.0
+    },
+    "mass": 0.013000000268220901
+}

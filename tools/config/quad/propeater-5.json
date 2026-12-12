@@ -1,0 +1,66 @@
+{
+    "version": 4,
+    "name": "PropEater(5\" Racer)",
+    "fileName": "propeater-5",
+    "buildIn": true,
+    "description": "A no-compromise 5\" racing beast built for raw speed and aggressive handling. PropEater chews through the track with precision and power—made for pilots who fly on the edge.",
+    "frameDragArea": {
+        "x": 0.007799999788403511,
+        "y": 0.010060000233352184,
+        "z": 0.0052999998442828655
+    },
+    "frameDragConstant": 1.0,
+    "mass": 0.10999999940395355,
+    "invInertia": {
+        "x": 640.0,
+        "y": 365.0,
+        "z": 620.0
+    },
+    "gyroBaseNoiseAmp": 0.004999999888241291,
+    "gyrobaseNoiseFreq": 233.0,
+    "frameHarmonic1Amp": 0.01759999990463257,
+    "frameHarmonic1Freq": 210.0,
+    "frameHarmonic2Amp": 0.004999999888241291,
+    "frameHarmonic2Freq": 420.0,
+    "minPropWashSpeed": 1.0,
+    "maxPropWashSpeed": 30.0,
+    "propWashAngleOfAttack": 0.3499999940395355,
+    "propWashFactor": 0.46000000834465027,
+    "maxGroundEffectDist": 0.3330000042915344,
+    "motor1Pos": {
+        "x": 0.07999999821186066,
+        "y": 0.004980000201612711,
+        "z": -0.07999999821186066
+    },
+    "motor2Pos": {
+        "x": 0.07999999821186066,
+        "y": 0.004980000201612711,
+        "z": 0.07999999821186066
+    },
+    "motor3Pos": {
+        "x": -0.07999999821186066,
+        "y": 0.004980000201612711,
+        "z": -0.07999999821186066
+    },
+    "motor4Pos": {
+        "x": -0.07999999821186066,
+        "y": 0.004980000201612711,
+        "z": 0.07999999821186066
+    },
+    "motor1Dir": -1.0,
+    "motor2Dir": 1.0,
+    "motor3Dir": 1.0,
+    "motor4Dir": -1.0,
+    "motorVariance": {
+        "x": 0.9599999785423279,
+        "y": 0.9900000095367432,
+        "z": 0.9739999771118164,
+        "w": 1.0
+    },
+    "motor": "SMax 2208 1900kV",
+    "propeller": "SProp 5.1x3.7x3 R30",
+    "battery": "SHL 6s 1100mah",
+    "vtx": "25mW hdzero vtx",
+    "soundMaxRpm": 39000.0,
+    "model": "vtx-slayer-one(4\")"
+}

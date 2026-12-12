@@ -4,13 +4,13 @@
  * \file config.h
  * \brief Header-only quadcopter configuration loader.
  *
- * Loads a quad JSON config (e.g. config/quad/vtx-slayer-one-4.json) and
+ * Loads a quad JSON config (e.g. ../config/quad/vtx-slayer-one-4.json) and
  * resolves references to motor, propeller, battery config files by
  * matching their \c name field.  Returns a \c QuadConfig struct whose
  * nested sub-structs mirror the JSON file hierarchy.
  *
  * \code
- *   auto cfg = loadQuadConfig("config/quad/vtx-slayer-one-4.json");
+ *   auto cfg = loadQuadConfig("../config/quad/vtx-slayer-one-4.json");
  *
  *   // Populate simulation structs
  *   StateInit  si;   cfg.applyTo(si);
@@ -299,7 +299,7 @@ inline std::string findConfigByName(const std::string& directory,
 /// resolving all referenced component configs (motor, propeller, battery).
 ///
 /// \param quadConfigPath  Path to the quad JSON file, e.g.
-///                        "config/quad/vtx-slayer-one-4.json".
+///                        "../config/quad/vtx-slayer-one-4.json".
 /// \return                Fully populated QuadConfig.
 inline QuadConfig loadQuadConfig(const std::string& quadConfigPath) {
   namespace fs = std::filesystem;

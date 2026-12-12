@@ -1,0 +1,19 @@
+{
+    "version": 3,
+    "name": "SMax 1606 3300kV",
+    "fileName": "smax-1606-3000kV",
+    "buildIn": true,
+    "description": "A budget-friendly 1606 motor with average durability. A practical choice for low-cost builds that keep things simple and functional.",
+    "motorKV": 3338.93994140625,
+    "motorR": 0.22466999292373657,
+    "motorI0": 0.05000000074505806,
+    "motorRth": 31.0,
+    "motorCth": 7.5,
+    "motorMaxT": 125.0,
+    "motorImbalance": {
+        "x": 18.5,
+        "y": 7.699999809265137,
+        "z": 6.400000095367432
+    },
+    "mass": 0.01899999938905239
+}

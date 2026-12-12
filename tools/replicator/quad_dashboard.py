@@ -12,8 +12,8 @@ engine (`libSimITL` + `simitl-replicator`). No Python physics fallback is used.
 
 Usage:
   python tools/replicator/quad_dashboard.py
-  python tools/replicator/quad_dashboard.py --config-dir /path/to/pr0drone/config --out output/quad_dashboard.html
-  python tools/replicator/quad_dashboard.py --config-dir /path/to/pr0drone/config --bbl path/to/sys_id.bbl
+  python tools/replicator/quad_dashboard.py --config-dir tools/config --out output/quad_dashboard.html
+  python tools/replicator/quad_dashboard.py --config-dir tools/config --bbl path/to/sys_id.bbl --current-scale 2.85
 """
 
 from __future__ import annotations
@@ -246,13 +246,13 @@ def find_seed_eeprom(repo: pathlib.Path, config_dir: pathlib.Path, override: Opt
         if not override.exists():
             raise FileNotFoundError(f"Seed EEPROM not found at {override}")
         return override
-    for search_dir in (config_dir / "quad", repo / "tools" / "simitl-playback" / "config" / "quad"):
+    for search_dir in (config_dir / "quad", repo / "tools" / "config" / "quad"):
         if search_dir.is_dir():
             bins = sorted(search_dir.glob("*.bin"))
             if bins:
                 return bins[0]
     raise FileNotFoundError(
-        "No Betaflight seed EEPROM (.bin) found in config directory or tools/simitl-playback/config/quad. "
+        "No Betaflight seed EEPROM (.bin) found in config directory or tools/config/quad. "
         "Pass `--eeprom <path>`."
     )
 
@@ -2944,7 +2944,8 @@ def render_html_report(report_data: Dict[str, Any], template_path: pathlib.Path,
 
 def main() -> None:
     repo = default_repo_root()
-    default_cfg = DEFAULT_CONFIG_DIR if DEFAULT_CONFIG_DIR.is_dir() else (repo / "tools" / "simitl-playback" / "config")
+    repo_cfg = repo / "tools" / "config"
+    default_cfg = repo_cfg if repo_cfg.is_dir() else DEFAULT_CONFIG_DIR
 
     parser = argparse.ArgumentParser(
         description="Generate a standalone interactive HTML Quadcopter Diagnostics Dashboard using C++ SimITL."

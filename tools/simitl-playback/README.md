@@ -63,7 +63,7 @@ Options:
 
 | Flag | Description |
 |------|-------------|
-| `--config <file>` | Path to quad configuration JSON (default: `config/quad/vtx-slayer-one-4.json`) |
+| `--config <file>` | Path to quad configuration JSON (default: `../config/quad/vtx-slayer-one-4.json`) |
 | `--start <sec>` | Skip first N seconds of recording |
 | `--len <sec>` | Only play N seconds from the effective start |
 | `-ff` | **Fast-forward mode**: skip all `sleep_for` calls, running the simulation as fast as possible. Useful for quick data export or batch processing. |
@@ -126,19 +126,8 @@ base64 -d ghost.bin | zcat > ghost.json
 ```
 
 
-## effective tuning
+## Plot Playback Output
 
-tuning differential evolution (de)
-```
-python tuner.py -c config/quad/vtx-slayer-one-4.json -s 20 -l 10 --maxiter 25 -ol -de btfl_079.bbl.csv
-```
-
-playback
-```
-../../build/win/install/bin/simitl-playback.exe olbb btfl_079.bbl.csv --config result/quad/vtx-slayer-one-4.json --start 20 -len 10 -ff -ns -no
-```
-
-plot playback
-```
+```bash
 python plot_quadstate.py quadstate_olbb.csv --start 216 --length 8
 ```

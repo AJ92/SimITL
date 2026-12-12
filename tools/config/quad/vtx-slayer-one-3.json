@@ -1,0 +1,66 @@
+{
+    "version": 1,
+    "name": "vtx-slayer-one(3\")",
+    "fileName": "vtx-slayer-one-3",
+    "buildIn": true,
+    "description": "3\" quadcopter with design flaws.",
+    "frameDragArea": {
+        "x": 0.005960000213235617,
+        "y": 0.007899999618530273,
+        "z": 0.0048699998296797276
+    },
+    "frameDragConstant": 1.0,
+    "mass": 0.0989999994635582,
+    "invInertia": {
+        "x": 1500.0,
+        "y": 960.0,
+        "z": 1480.0
+    },
+    "gyroBaseNoiseAmp": 0.014999999664723873,
+    "gyrobaseNoiseFreq": 333.0,
+    "frameHarmonic1Amp": 0.0,
+    "frameHarmonic1Freq": 0.0,
+    "frameHarmonic2Amp": 0.0,
+    "frameHarmonic2Freq": 0.0,
+    "minPropWashSpeed": 1.0,
+    "maxPropWashSpeed": 12.0,
+    "propWashAngleOfAttack": 0.20000000298023224,
+    "propWashFactor": 0.6000000238418579,
+    "maxGroundEffectDist": 0.2199999988079071,
+    "motor1Pos": {
+        "x": 0.048590000718832016,
+        "y": 0.004999999888241291,
+        "z": -0.05663000047206879
+    },
+    "motor2Pos": {
+        "x": 0.04862000048160553,
+        "y": 0.004999999888241291,
+        "z": 0.056779999285936356
+    },
+    "motor3Pos": {
+        "x": -0.048590000718832016,
+        "y": 0.004999999888241291,
+        "z": -0.05663000047206879
+    },
+    "motor4Pos": {
+        "x": -0.04862000048160553,
+        "y": 0.004999999888241291,
+        "z": 0.056779999285936356
+    },
+    "motor1Dir": -1.0,
+    "motor2Dir": 1.0,
+    "motor3Dir": 1.0,
+    "motor4Dir": -1.0,
+    "motorVariance": {
+        "x": 0.9700000286102295,
+        "y": 0.9800000190734863,
+        "z": 0.9649999737739563,
+        "w": 1.0099999904632568
+    },
+    "motor": "AK 1407 3600kV",
+    "propeller": "SProp 3x4x3",
+    "battery": "SHL 4s 850mah",
+    "vtx": "25mW analog vtx",
+    "soundMaxRpm": 43000.0,
+    "model": "vtx-slayer-one(3\")"
+}
