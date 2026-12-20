@@ -5,7 +5,7 @@
     "buildIn": true,
     "description": "Atlas Kinetix, know for their durable motor design, produced this 1407 motor for 3\" quadcopters.",
     "motorKV": 3685.659912109375,
-    "motorR": 0.24480000138282776,
+    "motorR": 0.23382,
     "motorI0": 0.05000000074505806,
     "motorRth": 40.0,
     "motorCth": 6.0,
@@ -15,5 +15,9 @@
         "y": 7.699999809265137,
         "z": 6.099999904632568
     },
-    "mass": 0.01600000075995922
+    "mass": 0.01600000075995922,
+    "statorDiameterMm": 14.0,
+    "statorHeightMm": 7.0,
+    "poleCount": 12,
+    "slotCount": 9
 }

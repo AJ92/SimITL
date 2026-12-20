@@ -60,9 +60,19 @@ namespace SimITL{
       void updateRotation(double dt, StateInput& state);
 
       float motorCurrent(float volts, float kV);
-      float motorTorque(float volts, float rpm, float kV, float R, float I0);
+      float motorTorque(float volts, float rpm, float kV, float R, float lossTorque);
       float propThrust(float rpm, float vel);
       float propTorque(float rpm, float vel);
+
+      // Derived motor electrical parameters (precomputed from StateInit).
+      struct MotorResistance {
+        float stator;
+        float total;
+      };
+      void initMotorElectricalParams();
+      MotorResistance motorResistanceAtTemp(int motorIndex, float tempC) const;
+      float eddyCoreLossTorque(int motorIndex, float rpm) const;
+      float escEffectiveDuty(int motorIndex, float pwm) const;
 
       // Derived rotor aerodynamics (no heap allocs, precomputed from StateInit)
       void initRotorAeroParams();
@@ -96,6 +106,12 @@ namespace SimITL{
       float mPropDiskArea     = 0.0113f;
       float mMaxInducedVel    = 25.0f;
       float mMotorArmRadiusXZ = 0.095f;
+
+      // Cached cold motor electrical parameters derived once in initState().
+      std::array<float, 4> mMotorColdStatorR{0.08f, 0.08f, 0.08f, 0.08f};
+      std::array<float, 4> mMotorOverheadR{0.05f, 0.05f, 0.05f, 0.05f};
+      std::array<float, 4> mMotorKm{0.006f, 0.006f, 0.006f, 0.006f};
+      std::array<float, 4> mMotorEscDutyBoost{0.06f, 0.06f, 0.06f, 0.06f};
 
       // Internal per-motor PWM transport delay buffer (kept private to Physics so MotorState stays clean)
       struct PwmDelayBuffer {

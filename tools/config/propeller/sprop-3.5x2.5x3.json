@@ -20,5 +20,7 @@
     "propHarmonic1Amp": 0.040699999779462814,
     "propHarmonic2Amp": 0.06430000066757202,
     "mass": 0.002400000113993883,
-    "durability": 0.5
+    "durability": 0.5,
+    "ducted": false,
+    "bladeChordFactor": 1.0
 }

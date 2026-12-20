@@ -392,17 +392,26 @@ def run_tests(lib: ctypes.CDLL, eeprom_src: pathlib.Path) -> bool:
             out0 = hold_state(lib, inp, 0.0, -15.0, 0.0, 250)
             vy0 = out0.linearVelocity.y
             avg_rpm = sum(out0.motorRpm[i] for i in range(4)) / 4.0
-            sum_thrust = sum(out0.thrust[i] for i in range(4))
 
-            out1 = step_free(lib, inp, 50)
+            # Average prop thrust across the free window to avoid single-sample propwash noise bias,
+            # and normalize drag to -15 m/s because low-throttle lift slows descent during the window.
+            inp.contact = 0
+            thrust_sum = 0.0
+            out1 = out0
+            for _ in range(50):
+                lib.simitl_update(ctypes.byref(inp))
+                out1 = lib.simitl_get_state()
+                thrust_sum += sum(out1.thrust[i] for i in range(4))
+            avg_thrust = thrust_sum / 50.0
             vy1 = out1.linearVelocity.y
             ay = (vy1 - vy0) / 0.050
             f_up_total = init.quadMass * (ay + 9.81)
-            f_drag_only = f_up_total - sum_thrust
+            v_avg = max(abs(0.5 * (vy0 + vy1)), 1.0)
+            f_drag_only = (f_up_total - avg_thrust) * ((15.0 / v_avg) ** 2)
             f_drag_by_state[label] = f_drag_only
             print(
                 f"  {label:8s} | avgRPM={avg_rpm:6.0f} | vy: {vy0:6.2f} -> {vy1:6.2f} | "
-                f"propThrust={sum_thrust:5.2f} N | F_drag(frame+wm)={f_drag_only:5.2f} N"
+                f"propThrust={avg_thrust:5.2f} N | F_drag@15m/s={f_drag_only:5.2f} N"
             )
 
         check(

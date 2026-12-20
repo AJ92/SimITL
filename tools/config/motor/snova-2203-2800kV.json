@@ -5,8 +5,8 @@
     "buildIn": true,
     "description": "Spinning faster than your head after a ‘full send’ session, this motor delivers punchy 4S power in a compact package",
     "motorKV": 2827.989990234375,
-    "motorR": 0.19599999487400055,
-    "motorI0": 0.05849999934434891,
+    "motorR": 0.1957,
+    "motorI0": 0.4749,
     "motorRth": 23.0,
     "motorCth": 9.5,
     "motorMaxT": 128.0,
@@ -15,5 +15,9 @@
         "y": 7.0,
         "z": 5.0
     },
-    "mass": 0.01899999938905239
+    "mass": 0.01899999938905239,
+    "statorDiameterMm": 22.0,
+    "statorHeightMm": 3.5,
+    "poleCount": 14,
+    "slotCount": 12
 }

@@ -5,7 +5,7 @@
     "buildIn": true,
     "description": "A 2208-sized, 1900KV motor engineered for peak racing performance. Delivers powerful, high-torque thrust for fast acceleration and top-end speed on the track.",
     "motorKV": 1900.0,
-    "motorR": 0.10999999940395355,
+    "motorR": 0.1065,
     "motorI0": 0.15000000596046448,
     "motorRth": 16.0,
     "motorCth": 12.0,
@@ -15,5 +15,9 @@
         "y": 6.0,
         "z": 4.0
     },
-    "mass": 0.03799999877810478
+    "mass": 0.03799999877810478,
+    "statorDiameterMm": 22.0,
+    "statorHeightMm": 8.0,
+    "poleCount": 14,
+    "slotCount": 12
 }

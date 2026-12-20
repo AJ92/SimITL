@@ -11,6 +11,23 @@ namespace SimITL{
 
   const auto AIR_RHO = 1.225f;
 
+  constexpr float kTorqueConstantNumerator           = 8.3f;
+  constexpr float kRpmToRadiansPerSecond             = 2.0f * static_cast<float>(M_PI) / 60.0f;
+  constexpr float kEscAndWireOverheadOhm             = 0.050f;
+  constexpr float kMinimumStatorResistanceFraction   = 0.45f;
+  constexpr float kPhaseCopperHeatFactor             = 0.58f;
+  constexpr float kCopperResistanceTempCoeffPerC     = 0.00393f;
+  constexpr float kCalibrationTemperatureC           = 20.0f;
+  constexpr float kMinimumCopperResistanceScale      = 0.5f;
+  constexpr float kEddyWattsPerMotorConstantAtRef    = 700.0f;
+  constexpr float kEddyReferenceRadiansPerSecond     = 30000.0f * kRpmToRadiansPerSecond;
+  constexpr float kInverseEddyReferenceOmegaSquared  = 1.0f / (kEddyReferenceRadiansPerSecond * kEddyReferenceRadiansPerSecond);
+  // Scales low-throttle effective voltage boost from discontinuous conduction mode
+  // (calibrated from 3-inch, 4-inch, and 5-inch Blackbox thrust-stand logs).
+  constexpr float kEscLowThrottleBoostScale          = 0.00037f;
+  constexpr float kMinimumEscDutyBoost               = 0.020f;
+  constexpr float kMaximumEscDutyBoost               = 0.100f;
+
   // -1.0 , 1.0
   inline float randf(){
     return (static_cast<float>(rand()) / static_cast <float> (RAND_MAX)) * 2.0f - 1.0f;
@@ -57,6 +74,57 @@ namespace SimITL{
     }
 
     initRotorAeroParams();
+    initMotorElectricalParams();
+  }
+
+  void Physics::initMotorElectricalParams() {
+    for (int i = 0; i < 4; i++) {
+      const float coldTotal = std::max(mSimState->stateInit.motorR[i], 0.0001f);
+      const float coldStator = std::max(
+          coldTotal * kMinimumStatorResistanceFraction,
+          coldTotal - kEscAndWireOverheadOhm
+      );
+      const float kv = std::max(mSimState->stateInit.motorKV[i], 0.0001f);
+      const float torqueConstant = kTorqueConstantNumerator / kv;
+
+      mMotorColdStatorR[i] = coldStator;
+      mMotorOverheadR[i]   = coldTotal - coldStator;
+      mMotorKm[i]          = torqueConstant / std::sqrt(coldStator);
+      // Smaller stators have a shorter inductance-to-resistance time constant, so phase current
+      // drops to zero more easily during PWM off-time (discontinuous conduction mode).
+      // This raises effective voltage at low throttle inversely with motor constant Km.
+      mMotorEscDutyBoost[i] = clamp(
+          kEscLowThrottleBoostScale / std::max(mMotorKm[i], 0.0001f),
+          kMinimumEscDutyBoost,
+          kMaximumEscDutyBoost
+      );
+    }
+  }
+
+  Physics::MotorResistance Physics::motorResistanceAtTemp(int motorIndex, float tempC) const {
+    // Copper winding resistance increases by 0.393% per degree C above the 20 C reference temperature.
+    const float copperScale = std::max(
+        kMinimumCopperResistanceScale,
+        1.0f + kCopperResistanceTempCoeffPerC * (tempC - kCalibrationTemperatureC)
+    );
+    const float hotStator = mMotorColdStatorR[motorIndex] * copperScale;
+    return {hotStator, mMotorOverheadR[motorIndex] + hotStator};
+  }
+
+  float Physics::eddyCoreLossTorque(int motorIndex, float rpm) const {
+    // Eddy-current power scales with motor constant Km and speed squared, so torque scales linearly with speed.
+    const float omega = std::abs(rpm) * kRpmToRadiansPerSecond;
+    return (kEddyWattsPerMotorConstantAtRef * mMotorKm[motorIndex] * kInverseEddyReferenceOmegaSquared) * omega;
+  }
+
+  float Physics::escEffectiveDuty(int motorIndex, float pwm) const {
+    // Model low-throttle effective voltage boost from discontinuous conduction mode
+    // (winding current drops to zero during PWM off-time) and minimum ESC pulse width.
+    // The curve is continuous at 0, peaks at 33% duty, and returns to linear at 100% duty.
+    const float sign = (pwm < 0.0f) ? -1.0f : 1.0f;
+    const float duty = clamp(std::abs(pwm), 0.0f, 1.0f);
+    const float boost = mMotorEscDutyBoost[motorIndex] * std::sqrt(duty) * (1.0f - duty);
+    return sign * clamp(duty + boost, 0.0f, 1.0f);
   }
 
   void Physics::initRotorAeroParams() {
@@ -314,46 +382,39 @@ namespace SimITL{
   }
 
   /**
-   * Calculates motor torque in Nm
-   * 
-   * param[in] volts Volts supplied by esc based on pwm. Basically vBat * pwm factor.
-   * param[in] rpm Current motor rpm.
-   * param[in] kV Motor's velocity constant in rpm / V
-   * param[in] R Motor's resistance in ohm.
-   * param[in] I0 Motor's initial current needed to spin it in A.
+   * Calculates net electromagnetic shaft torque in Nm.
+   *
+   * param[in] volts Volts supplied by ESC based on PWM (vBat * duty).
+   * param[in] rpm Current motor RPM.
+   * param[in] kV Motor velocity constant in RPM / V.
+   * param[in] R Effective motor circuit resistance in Ohm.
+   * param[in] lossTorque Combined bearing, hysteresis, and eddy-current resisting torque in Nm.
    */
-float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) {
+  float Physics::motorTorque(float volts, float rpm, float kV, float R, float lossTorque) {
     const float min_kV = std::max(kV, 0.0001f);
     const auto backEmfV = rpm / min_kV;
-    
-    // Calculate raw electrical current (Active braking produces negative current)
+
+    // Calculate raw electrical current (active braking produces negative current).
     float current = (volts - backEmfV) / std::max(R, 0.0001f);
 
-    // Nm per A
-    const float NmPerA = 8.3f / min_kV;
-    
-    // Raw electrical torque
-    float torque = current * NmPerA;
+    // Raw electromagnetic torque in Nm.
+    const float nmPerA = kTorqueConstantNumerator / min_kV;
+    float torque = current * nmPerA;
 
-    // Friction torque (I0) always opposes rotation!
-    float friction_torque = I0 * NmPerA;
-
+    // Resisting loss torque always opposes rotation.
     if (rpm > 1.0f) {
-        // Spinning forward: friction slows us down
-        torque -= friction_torque;
+      torque -= lossTorque;
     } else if (rpm < -1.0f) {
-        // Spinning backward: friction slows us down
-        torque += friction_torque;
+      torque += lossTorque;
     } else {
-        // Near zero RPM: Static Friction (Stiction)
-        // Friction resists any applied electrical torque up to its maximum limit.
-        if (torque > friction_torque) {
-            torque -= friction_torque;
-        } else if (torque < -friction_torque) {
-            torque += friction_torque;
-        } else {
-            torque = 0.0f; // Not enough power applied to break static friction, motor stays stopped.
-        }
+      // Near zero RPM: static friction resists torque up to lossTorque.
+      if (torque > lossTorque) {
+        torque -= lossTorque;
+      } else if (torque < -lossTorque) {
+        torque += lossTorque;
+      } else {
+        torque = 0.0f;
+      }
     }
 
     return torque;
@@ -696,7 +757,6 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
 
       auto rpm = motors[i].rpm;
       const auto kV = mSimState->stateInit.motorKV[i];
-      const auto R  = mSimState->stateInit.motorR[i];
       const auto I0 = mSimState->stateInit.motorI0[i];
       const auto Rth = mSimState->stateInit.motorRth;
       const auto Cth = mSimState->stateInit.motorCth;
@@ -710,8 +770,9 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
 
       
       if(mSimState->stateInput.openLoop == 1){
-        // immediate response
-        volts = motors[i].pwmLowPassFilter.update(motors[i].pwm, dt, 500.0f) * vbat;
+        // Apply low-throttle effective ESC duty before the inductive low-pass filter.
+        const float effectiveDuty = escEffectiveDuty(i, motors[i].pwm);
+        volts = motors[i].pwmLowPassFilter.update(effectiveDuty, dt, 500.0f) * vbat;
       }
       else{
         //delayed response
@@ -743,9 +804,10 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
             pwmBuf.count--;
         }
 
-        // 4. Feed the delayed PWM into the low-pass filter (which simulates inductive rise time:
-        // L/R of a 5-inch motor winding is about 0.15 ms, a 1 kHz corner)
-        volts = motors[i].pwmLowPassFilter.update(delayed_pwm, dt, 1000.0f) * vbat;
+        // 4. Convert delayed DShot command to effective ESC duty, then filter inductive rise time
+        // (inductance-to-resistance time constant of a 5-inch motor winding is about 0.15 ms, a 1 kHz corner).
+        const float effectiveDuty = escEffectiveDuty(i, delayed_pwm);
+        volts = motors[i].pwmLowPassFilter.update(effectiveDuty, dt, 1000.0f) * vbat;
       }
 
       // ESC spin direction (set via DShot spin direction commands): a reversed
@@ -754,13 +816,18 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
       const float spinDir = (motors[i].spinDirection < 0.0f) ? -1.0f : 1.0f;
       volts *= spinDir;
 
-      // Add this right before `motorTorque()` is called
-      float dynamic_I0 = I0 + (state.propDamage[i] * 2.0f); // 2 extra amps of friction if 100% damaged
-      const auto mTorque = motorTorque(volts, rpm, kV, R, dynamic_I0) * motorDamageEffect;
-      // Electrical phase current includes no-load loss (I0); mTorque already subtracted dynamic_I0.
+      const float min_kV = std::max(kV, 0.0001f);
+      const MotorResistance resistance = motorResistanceAtTemp(i, motors[i].temp);
+      const float dynamic_I0 = I0 + (state.propDamage[i] * 2.0f); // 2 extra amps of friction at 100% damage.
+      const float hysteresisTorque = dynamic_I0 * (kTorqueConstantNumerator / min_kV);
+      const float eddyTorque = eddyCoreLossTorque(i, rpm);
+      const float totalLossTorque = hysteresisTorque + eddyTorque;
+
+      const auto mTorque = motorTorque(volts, rpm, kV, resistance.total, totalLossTorque) * motorDamageEffect;
+      // Electrical phase current includes no-load and eddy loss; mTorque already subtracts totalLossTorque.
       auto current = (std::abs(volts) < 1e-4f && std::abs(rpm) <= 1.0f)
           ? 0.0f
-          : (volts - rpm / std::max(kV, 0.0001f)) / std::max(R, 0.0001f);
+          : (volts - rpm / min_kV) / std::max(resistance.total, 0.0001f);
 
       // Per-motor effective axial inflow (positive = normal climb/forward inflow, negative = windmill descent).
       // Mirrors cleanly for bidirectional DShot reverse spin (rpm < 0).
@@ -807,21 +874,15 @@ float Physics::motorTorque(float volts, float rpm, float kV, float R, float I0) 
         current = 0.0f;
       }
 
-      float currentAbs = std::abs(current);
       float thrust = propThrust(rpm, velMotor) * propHealthFactor * groundEffect * propwashEffect * propDamageEffect;
 
       // 1. HEAT GENERATION
-      // Battery internal resistance is modeled separately (batInternalR), so motorR only
-      // contains stator copper winding resistance plus ~50 mOhm of ESC FET + motor wire overhead.
-      // Subtracting ESC/wire overhead ensures high-resistance micro stators (e.g. 1404) retain
-      // a realistically higher copper heating fraction than large low-R 2208 stators, while the
-      // 0.58 factor reflects effective active-phase copper dissipation under PWM commutation.
-      const float statorR = std::max(R * 0.45f, R - 0.050f);
-      const float phaseR = statorR * 0.58f;
-
-      // I^2 * R handles stator copper losses (dominant heat source), plus ~5% of electrical
-      // input power for stator iron / eddy-current & hysteresis core losses.
-      float heatGenerated = (current * current * phaseR) + (currentAbs * vbat * 0.05f);
+      // Active-phase copper loss uses temperature-scaled stator resistance; core loss uses actual
+      // mechanical/magnetic loss power so stall produces zero core heat and coasting retains core heat.
+      const float phaseR = resistance.stator * kPhaseCopperHeatFactor;
+      const float omega = std::abs(rpm) * kRpmToRadiansPerSecond;
+      const float coreLossPower = totalLossTorque * omega;
+      float heatGenerated = (current * current * phaseR) + coreLossPower;
 
       // 2. CONVECTIVE COOLING MULTIPLIER
       // Forced convection over a cylindrical motor bell scales as Nu ~ sqrt(Re) ~ sqrt(v),

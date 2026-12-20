@@ -32,7 +32,13 @@ from bbl_decoder import (
     segment_sysid_trace,
 )
 from config_io import QuadConfigBundle, load_quad_bundle, write_measured_bundle
-from sim_model import MotorPropParams, prop_thrust_static, simulate_motor_trace
+from sim_model import (
+    MotorPropParams,
+    eddy_core_loss_torque,
+    esc_effective_duty,
+    prop_thrust_static,
+    simulate_motor_trace,
+)
 
 
 def _measure_noload_kv(noload_bbl_path: str | Path) -> Tuple[Optional[float], Dict[str, Any]]:
@@ -376,17 +382,15 @@ def _fit_steady_electromech(
 
     def residuals(x: np.ndarray) -> np.ndarray:
         kv, r, i0, tf = x
-        volts = u_p * v_p
-        # Predict steady-state RPM by solving mTorque(volts, rpm) == pTorque(rpm)
-        # mTorque = ((volts - rpm/kv)/r - i0) * (8.3/kv)
-        # At measured RPM:
+        volts = esc_effective_duty(kv, r, u_p) * v_p
+        # Predict steady-state torque balance including Km-scaled eddy core loss.
         i_elec = (volts - rpm_p / kv) / r
-        i_phase = i_elec - i0
-        m_torque = i_phase * (8.3 / kv)
+        eddy_torque = eddy_core_loss_torque(kv, r, rpm_p)
+        m_torque = (i_elec - i0) * (8.3 / kv) - eddy_torque
         p_torque = prop_thrust_static(rpm_p, prop_max_rpm, prop_a, prop_z) * tf
-        # Express torque balance error in RPM-equivalent units for well-scaled optimization
+        # Express torque balance error in RPM-equivalent units for well-scaled optimization.
         rpm_eq_err = (m_torque - p_torque) * (kv * r / (8.3 / kv)) / max_rpm
-        ibat_pred = np.abs(i_phase) * u_p
+        ibat_pred = np.abs(i_elec) * u_p
         i_err = (ibat_pred - i_p) / max_i
         return np.concatenate([rpm_eq_err * 1.5, i_err * 1.0])
 
@@ -470,6 +474,9 @@ def _fit_dynamic_trace(
             prop_thrust_z=init_params.prop_thrust_z,
             prop_torque_factor=float(x[3]),
             prop_inertia=float(10.0 ** x[4]),
+            motor_rth=init_params.motor_rth,
+            motor_cth=init_params.motor_cth,
+            ambient_temp=init_params.ambient_temp,
         )
         rpm_sim, t_sim, ibat_sim, _ = simulate_motor_trace(t_sub, u_sub, v_sub, p, open_loop=open_loop)
         w = w_time[::stride]
@@ -488,6 +495,9 @@ def _fit_dynamic_trace(
         prop_thrust_z=init_params.prop_thrust_z,
         prop_torque_factor=float(res.x[3]),
         prop_inertia=float(10.0 ** res.x[4]),
+        motor_rth=init_params.motor_rth,
+        motor_cth=init_params.motor_cth,
+        ambient_temp=init_params.ambient_temp,
     )
 
 
@@ -734,6 +744,9 @@ def main() -> None:
         prop_thrust_z=float(bundle.prop["propThrustFactor"]["z"]),
         prop_torque_factor=float(bundle.prop["propTorqueFactor"]),
         prop_inertia=float(bundle.prop["propInertia"]),
+        motor_rth=float(bundle.motor.get("motorRth", 12.0)),
+        motor_cth=float(bundle.motor.get("motorCth", 9.5)),
+        ambient_temp=float(bundle.quad.get("ambientTemp", 25.0)),
     )
     cell_count = int(bundle.battery["batCellCount"])
 
@@ -804,6 +817,7 @@ def main() -> None:
         motor_kv=kv2, motor_r=r2, motor_i0=i02,
         prop_max_rpm=prop_max_rpm, prop_a_factor=prop_a, prop_thrust_z=prop_z,
         prop_torque_factor=tf2, prop_inertia=init_p.prop_inertia,
+        motor_rth=init_p.motor_rth, motor_cth=init_p.motor_cth, ambient_temp=init_p.ambient_temp,
     )
     fitted_p = _fit_dynamic_trace(trace, seg, stage2_p, kv_bounds=kv_bounds, open_loop=True)
     r_bat, max_sag = _fit_battery_sag(trace, seg, cell_count)

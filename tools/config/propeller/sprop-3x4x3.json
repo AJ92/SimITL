@@ -10,7 +10,7 @@
     "propMaxRpm": 47100.0,
     "propAudioPitch": 1.149999976158142,
     "propAFactor": 4.5845189866611236e-9,
-    "propTorqueFactor": 0.008822999894618988,
+    "propTorqueFactor": 0.008337,
     "propInertia": 8.142289971146965e-7,
     "propThrustFactor": {
         "x": -0.0005370000144466758,
@@ -20,5 +20,7 @@
     "propHarmonic1Amp": 0.08070000261068344,
     "propHarmonic2Amp": 0.10999999940395355,
     "mass": 0.002162500051781535,
-    "durability": 1.149999976158142
+    "durability": 1.149999976158142,
+    "ducted": false,
+    "bladeChordFactor": 1.0
 }
