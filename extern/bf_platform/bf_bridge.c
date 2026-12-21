@@ -1,0 +1,283 @@
+/*
+ * Pure-C bridge between SimITL (C++17) and Betaflight internals (GNU C).
+ *
+ * Isolates C++ completely from Betaflight headers and applies all SimITL
+ * runtime adjustments (task rates, non-blocking reboot unwind, beeper PWM
+ * fallback, arming-flag hygiene) cleanly without modifying upstream files.
+ */
+
+#include <math.h>
+#include <setjmp.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "platform.h"
+
+#include "build/debug.h"
+#include "cli/cli.h"
+#include "common/maths.h"
+#include "common/printf_serial.h"
+#include "config/feature.h"
+#include "drivers/accgyro/accgyro_virtual.h"
+#include "drivers/sound_beeper.h"
+#include "drivers/system.h"
+#include "fc/init.h"
+#include "fc/runtime_config.h"
+#include "fc/tasks.h"
+#include "flight/imu.h"
+#include "io/gps.h"
+#include "pg/beeper_dev.h"
+#include "rx/rx.h"
+#include "scheduler/scheduler.h"
+#include "sensors/battery.h"
+#include "sensors/sensors.h"
+
+#include "adc_sim.h"
+#include "dshot_sim.h"
+#include "displayport_sim.h"
+#include "platform_sim.h"
+#include "serial_ws.h"
+
+#include "../bf_bridge.h"
+
+static const float GYRO_SCALE = 16.4f;
+static const float RAD2DEG = 180.0f / 3.14159265358979323846f;
+static const float ACC_SCALE = 256.0f / 9.80665f;
+
+static uint16_t rcDataCache[SIMULATOR_MAX_RC_CHANNELS];
+static bool initialized = false;
+static bool needSchedulerRelock = false;
+
+// Exposed by upstream scheduler/scheduler.c
+extern int32_t schedLoopStartCycles;
+
+static void runBetaflightInit(void)
+{
+    simitlSetInitializing(true);
+#if SERIAL_PORT_COUNT > 0
+    printfSerialInit();
+#endif
+    systemInit();
+    initPhase1();
+    initPhase2();
+    initPhase3();
+    simitlSetInitializing(false);
+    needSchedulerRelock = true;
+}
+
+static void applyPostInitTweaks(void)
+{
+    // Keep RX & OSD responsive in lockstep simulation without patching fc/tasks.c
+    rescheduleTask(TASK_RX, TASK_PERIOD_HZ(125));
+#ifdef USE_OSD
+    rescheduleTask(TASK_OSD, TASK_PERIOD_HZ(60));
+#endif
+
+    // Ensure legacy EEPROM configs with beeper_frequency = 0 still route
+    // through platform pwmWriteBeeper() / pwmToggleBeeper().
+#ifdef USE_BEEPER
+    if (beeperDevConfig()->frequency == 0) {
+        beeperDevConfigMutable()->frequency = BEEPER_PWM_HZ;
+        beeperInit(beeperDevConfig());
+    }
+#endif
+
+    // Ensure UDP RX channel feed works even if an older EEPROM disabled FEATURE_RX_UDP
+#if ENABLE_RX_UDP
+    if (!featureIsEnabled(FEATURE_RX_UDP)) {
+        featureEnableImmediate(FEATURE_RX_UDP);
+        rxInit();
+    }
+#endif
+
+    // Clear CLI mode after re-init
+    cliMode = 0;
+}
+
+void bf_bridge_set_eeprom_filename(const char *filename)
+{
+    simitlSetEepromFileName(filename);
+}
+
+void bf_bridge_init(void)
+{
+    runBetaflightInit();
+    applyPostInitTweaks();
+    initialized = true;
+}
+
+void bf_bridge_reset_rc(void)
+{
+    for (int i = 0; i < SIMULATOR_MAX_RC_CHANNELS; i++) {
+        rcDataCache[i] = 1000u;
+    }
+#if ENABLE_RX_UDP
+    rxUpdateUdpChannels(rcDataCache, SIMULATOR_MAX_RC_CHANNELS);
+#endif
+}
+
+void bf_bridge_set_rc(const float channels[BF_BRIDGE_RC_CHANNELS])
+{
+    for (int i = 0; i < BF_BRIDGE_RC_CHANNELS; i++) {
+        int val = (int)lrintf(1500.0f + channels[i] * 500.0f);
+        rcDataCache[i] = (uint16_t)constrain(val, 885, 2115);
+    }
+#if ENABLE_RX_UDP
+    rxUpdateUdpChannels(rcDataCache, SIMULATOR_MAX_RC_CHANNELS);
+#endif
+}
+
+static void feedSensors(const bf_bridge_sensors_t *s)
+{
+    // Virtual ADC battery feed (unmodified upstream voltage.c / current.c / battery.c)
+    adcSimSetBattery(s->batVoltageSagV, s->batCurrentA);
+
+    // Virtual Accel / Gyro / Direct Quaternion
+    if (virtualAccDev) {
+        const int16_t ax = (int16_t)constrain((int)(-s->acc[2] * ACC_SCALE), -32767, 32767);
+        const int16_t ay = (int16_t)constrain((int)( s->acc[0] * ACC_SCALE), -32767, 32767);
+        const int16_t az = (int16_t)constrain((int)( s->acc[1] * ACC_SCALE), -32767, 32767);
+        virtualAccSet(virtualAccDev, ax, ay, az);
+    }
+
+    if (virtualGyroDev) {
+        const int16_t gx = (int16_t)constrain((int)(-s->gyro[2] * GYRO_SCALE * RAD2DEG), -32767, 32767);
+        const int16_t gy = (int16_t)constrain((int)( s->gyro[0] * GYRO_SCALE * RAD2DEG), -32767, 32767);
+        const int16_t gz = (int16_t)constrain((int)(-s->gyro[1] * GYRO_SCALE * RAD2DEG), -32767, 32767);
+        virtualGyroSet(virtualGyroDev, gx, gy, gz);
+    }
+
+    imuSetAttitudeQuat(
+        s->rotation[3],
+        -s->rotation[2],
+        -s->rotation[0],
+        s->rotation[1]);
+
+    // GPS
+#ifdef USE_GPS
+    ENABLE_STATE(GPS_FIX);
+    gpsSol.numSat = 10;
+    gpsSol.llh.lat = s->gpsLat;
+    gpsSol.llh.lon = s->gpsLon;
+    gpsSol.llh.altCm = s->gpsAltCm;
+    gpsSol.groundSpeed = s->gpsGroundSpeed;
+    GPS_update |= GPS_MSP_UPDATE;
+#endif
+
+    // Simulated ESC telemetry into virtual DShot driver
+#ifdef USE_DSHOT
+    for (uint8_t i = 0; i < BF_BRIDGE_MAX_MOTORS; i++) {
+        dshotSimSetTelemetry(
+            i,
+            s->motorRpm[i],
+            s->motorTempDegC[i],
+            s->batVoltageSagV,
+            s->motorCurrentA[i]);
+    }
+#endif
+}
+
+void bf_bridge_step(uint64_t dtUs, const bf_bridge_sensors_t *sensors, bf_bridge_output_t *out)
+{
+    bool schedulerExecuted = false;
+
+    simitlMicrosPassed += dtUs;
+
+    if (sensors) {
+        feedSensors(sensors);
+    }
+
+#ifdef USE_DSHOT
+    dshotSimUpdate();
+#endif
+
+    if (simitlSleepTimer > 0) {
+        simitlSleepTimer -= (int64_t)dtUs;
+        if (simitlSleepTimer <= 0) {
+            simitlSleepTimer = 0;
+            needSchedulerRelock = true;
+        }
+    } else if (initialized) {
+        if (simitlConsumeDelayOccurred()) {
+            needSchedulerRelock = true;
+        }
+
+        // If a sleep/init advanced virtual time > 1 gyro cycle past lastTargetCycles,
+        // upstream scheduler.c's overrun recovery leaves schedLoopRemainingCycles in
+        // [1, desiredPeriodCycles], which is never < 1 on a 1-cycle/us clock.
+        // Temporarily widening schedLoopStartCycles for one tick lets TASK_GYRO
+        // re-lock lastTargetCycles cleanly without patching scheduler.c.
+        int32_t savedStartCycles = schedLoopStartCycles;
+        if (needSchedulerRelock) {
+            schedLoopStartCycles = TASK_GYROPID_DESIRED_PERIOD + 1;
+        }
+
+        // Pure-C soft-reboot boundary: if MSP/CLI/CMS triggers systemReset(),
+        // unwind cleanly before any `while (true);` and re-run init().
+        jmp_buf resetEnv;
+        if (setjmp(resetEnv) == 0) {
+            simitlSetResetJmpBuf(&resetEnv);
+            scheduler();
+            simitlSetResetJmpBuf(NULL);
+            schedulerExecuted = true;
+            if (needSchedulerRelock) {
+                schedLoopStartCycles = savedStartCycles;
+                needSchedulerRelock = false;
+            }
+        } else {
+            simitlSetResetJmpBuf(NULL);
+            runBetaflightInit();
+            applyPostInitTweaks();
+            schedulerExecuted = true;
+        }
+
+        // Circumvent reboot-required / CLI arming locks in simulation without
+        // patching cli/cli.c or config/config.c
+        unsetArmingDisabled(ARMING_DISABLED_REBOOT_REQUIRED);
+        if (!cliMode) {
+            unsetArmingDisabled(ARMING_DISABLED_CLI);
+        }
+    }
+
+    if (out) {
+        out->schedulerExecuted = schedulerExecuted;
+        out->armed = (armingFlags & ARMED) == ARMED;
+        out->armingDisabledFlags = (int32_t)getArmingDisableFlags();
+        out->microsPassed = simitlMicrosPassed;
+
+        for (uint8_t i = 0; i < BF_BRIDGE_MAX_MOTORS; i++) {
+            out->motorPwm[i] = simitlMotorsPwm[i] / 1000.0f;
+#ifdef USE_DSHOT
+            out->motorSpinDir[i] = (float)dshotSimGetMotorDirection(i);
+#else
+            out->motorSpinDir[i] = 1.0f;
+#endif
+        }
+
+        out->beep = simitlGetBeeperState() ? 1u : 0u;
+
+#ifdef USE_MAX7456
+        memcpy(out->osd, simitlOsdScreen, BF_BRIDGE_OSD_SIZE);
+#else
+        memset(out->osd, 0, BF_BRIDGE_OSD_SIZE);
+#endif
+    }
+}
+
+void bf_bridge_set_debug(uint8_t mode, uint8_t index, int16_t value)
+{
+    if (debugMode == mode && index < DEBUG16_VALUE_COUNT) {
+        debug[index] = value;
+    }
+}
+
+void bf_bridge_update_serial(void)
+{
+    wsUpdate();
+}
+
+void bf_bridge_stop_serial(void)
+{
+    wsStop();
+}

@@ -12,12 +12,11 @@
 
 namespace SimITL{
   namespace BF{
-    extern "C" {
-      // betaflight's init
-      extern void init(void);
-      extern void scheduler(void);
-      extern bool getBeeper(void);
-    }
+
+    /**
+     * \brief Initializes the virtual Betaflight flight controller.
+     */
+    void init();
 
     /**
      * \brief Resets rc channels to default values.
@@ -26,8 +25,7 @@ namespace SimITL{
     void resetRcData();
 
     /**
-     * \brief Resets rc channels to default values.
-     * Prevents initial random channel states.
+     * \brief Feeds normalized RC channel values [-1.0, 1.0] to Betaflight.
      */
     void setRcData(const float (&data)[8]);
 
@@ -39,7 +37,7 @@ namespace SimITL{
     void setEepromFileName(const char* filename = "eeprom.bin");
 
     /**
-     * \brief Updates the virtual fc's data with the provided state, 
+     * \brief Updates the virtual fc's data with the provided state,
      * performs a betaflight schedule or sleeps and updates the state.
      * \param[in] delta Time delta in micro seconds.
      * \param[in] simState The state that is writen to the fc.
