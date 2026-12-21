@@ -30,7 +30,9 @@
 #include "pg/beeper_dev.h"
 #include "rx/rx.h"
 #include "scheduler/scheduler.h"
+#include "sensors/acceleration.h"
 #include "sensors/battery.h"
+#include "sensors/gyro.h"
 #include "sensors/sensors.h"
 
 #include "adc_sim.h"
@@ -44,6 +46,7 @@
 static const float GYRO_SCALE = 16.4f;
 static const float RAD2DEG = 180.0f / 3.14159265358979323846f;
 static const float ACC_SCALE = 256.0f / 9.80665f;
+static const uint16_t SIM_ACC_SAMPLE_RATE_HZ = 1000u;
 
 static uint16_t rcDataCache[SIMULATOR_MAX_RC_CHANNELS];
 static bool initialized = false;
@@ -68,10 +71,22 @@ static void runBetaflightInit(void)
 
 static void applyPostInitTweaks(void)
 {
-    // Keep RX & OSD responsive in lockstep simulation without patching fc/tasks.c
+    // Keep RX and OSD responsive in lockstep simulation without patching fc/tasks.c.
     rescheduleTask(TASK_RX, TASK_PERIOD_HZ(125));
 #ifdef USE_OSD
     rescheduleTask(TASK_OSD, TASK_PERIOD_HZ(60));
+#endif
+
+    // Upstream gyro_init.c sets accSampleRateHz equal to VIRTUAL_GYRO_SAMPLE_RATE_HZ (8 kHz).
+    // Restore the standard 1 kHz accelerometer rate so TASK_ACCEL, TASK_ATTITUDE,
+    // accInitFilters(), and jerk calculation match real hardware and pre-bump behavior.
+#ifdef USE_ACC
+    if (sensors(SENSOR_ACC)) {
+        gyro.accSampleRateHz = SIM_ACC_SAMPLE_RATE_HZ;
+        acc.sampleRateHz = SIM_ACC_SAMPLE_RATE_HZ;
+        accInitFilters();
+        rescheduleTask(TASK_ACCEL, TASK_PERIOD_HZ(SIM_ACC_SAMPLE_RATE_HZ));
+    }
 #endif
 
     // Ensure legacy EEPROM configs with beeper_frequency = 0 still route
@@ -203,14 +218,17 @@ void bf_bridge_step(uint64_t dtUs, const bf_bridge_sensors_t *sensors, bf_bridge
             needSchedulerRelock = true;
         }
 
-        // If a sleep/init advanced virtual time > 1 gyro cycle past lastTargetCycles,
-        // upstream scheduler.c's overrun recovery leaves schedLoopRemainingCycles in
-        // [1, desiredPeriodCycles], which is never < 1 on a 1-cycle/us clock.
-        // Temporarily widening schedLoopStartCycles for one tick lets TASK_GYRO
-        // re-lock lastTargetCycles cleanly without patching scheduler.c.
+        // After init or a runtime sleep, virtual time can jump more than one gyro period
+        // past lastTargetCycles. Upstream scheduler.c overrun recovery then leaves
+        // schedLoopRemainingCycles in [1, desiredPeriodCycles], which is never less than
+        // schedLoopStartMinCycles (1) on a 1 cycle/us clock.
+        // Widen schedLoopStartCycles to (active gyro period + 1) for one tick so TASK_GYRO
+        // executes immediately and re-locks lastTargetCycles without patching scheduler.c.
         int32_t savedStartCycles = schedLoopStartCycles;
         if (needSchedulerRelock) {
-            schedLoopStartCycles = TASK_GYROPID_DESIRED_PERIOD + 1;
+            const int32_t gyroPeriodCycles = (int32_t)clockMicrosToCycles(
+                (uint32_t)getTask(TASK_GYRO)->attribute->desiredPeriodUs);
+            schedLoopStartCycles = gyroPeriodCycles + 1;
         }
 
         // Pure-C soft-reboot boundary: if MSP/CLI/CMS triggers systemReset(),
@@ -219,12 +237,25 @@ void bf_bridge_step(uint64_t dtUs, const bf_bridge_sensors_t *sensors, bf_bridge
         if (setjmp(resetEnv) == 0) {
             simitlSetResetJmpBuf(&resetEnv);
             scheduler();
-            simitlSetResetJmpBuf(NULL);
-            schedulerExecuted = true;
             if (needSchedulerRelock) {
                 schedLoopStartCycles = savedStartCycles;
                 needSchedulerRelock = false;
             }
+            // On real hardware, main() calls scheduler() in a continuous loop: the first
+            // call executes realtime gyro/filter/PID tasks when due (leaving
+            // nextTargetCycles == nowCycles, so schedLoopRemainingCycles == 0 fails the
+            // > CHECK_GUARD_MARGIN_US check and skips non-realtime tasks). The next call
+            // sees nextTargetCycles = lastTargetCycles + desiredPeriodCycles
+            // (schedLoopRemainingCycles == desiredPeriodCycles) and dispatches one due
+            // non-realtime task (RX, ACC, ATTITUDE, OSD, SERIAL, BATTERY, BEEPER).
+            // Running a second scheduler() pass at the same virtual timestamp prevents
+            // non-realtime task starvation when the gyro period matches dtUs (125 us / 8 kHz),
+            // without running TASK_GYRO twice and without patching upstream scheduler.c.
+            if (simitlSleepTimer == 0) {
+                scheduler();
+            }
+            simitlSetResetJmpBuf(NULL);
+            schedulerExecuted = true;
         } else {
             simitlSetResetJmpBuf(NULL);
             runBetaflightInit();
