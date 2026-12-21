@@ -12,7 +12,7 @@ While SimITL is a virtual betaflight flight controller, it only outputs the quad
 
 # Betaflight
 
-Uses betaflight `2025.12.0` pre release with small convenience changes and fixes
+Links **unmodified** upstream Betaflight (`2027.6.0` pre-release / `master`) through a thin platform and bridge layer (`extern/bf_platform/`), with zero changes to Betaflight itself.
 
 # Build
 from a linux host (e.g. WSL) run:

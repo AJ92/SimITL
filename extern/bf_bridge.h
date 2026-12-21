@@ -1,0 +1,68 @@
+#ifndef SIMITL_BF_BRIDGE_H
+#define SIMITL_BF_BRIDGE_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define BF_BRIDGE_MAX_MOTORS   4
+#define BF_BRIDGE_RC_CHANNELS  8
+#define BF_BRIDGE_OSD_ROWS     16
+#define BF_BRIDGE_OSD_COLS     30
+#define BF_BRIDGE_OSD_SIZE     (BF_BRIDGE_OSD_ROWS * BF_BRIDGE_OSD_COLS)
+
+typedef struct {
+    // Body-frame linear acceleration (m/s^2) in SimITL physics frame
+    float acc[3];
+    // Body-frame angular velocity (rad/s) in SimITL physics frame
+    float gyro[3];
+    // Orientation quaternion [x, y, z, w] in SimITL physics frame
+    float rotation[4];
+
+    // GPS
+    int32_t gpsLat;          // deg * 1e7
+    int32_t gpsLon;          // deg * 1e7
+    int32_t gpsAltCm;        // cm
+    uint16_t gpsGroundSpeed; // cm/s
+
+    // Battery
+    uint8_t batCellCount;
+    float batVoltageV;       // resting / open-circuit voltage (V)
+    float batVoltageSagV;    // loaded / sagged voltage (V)
+    float batCurrentA;       // total pack current (A)
+    float batMahDrawn;       // cumulative mAh drawn
+
+    // Per-motor physical state fed into DShot telemetry
+    float motorRpm[BF_BRIDGE_MAX_MOTORS];
+    float motorTempDegC[BF_BRIDGE_MAX_MOTORS];
+    float motorCurrentA[BF_BRIDGE_MAX_MOTORS];
+} bf_bridge_sensors_t;
+
+typedef struct {
+    bool schedulerExecuted;
+    bool armed;
+    int32_t armingDisabledFlags;
+    uint64_t microsPassed;
+    float motorPwm[BF_BRIDGE_MAX_MOTORS];       // [0.0, 1.0]
+    float motorSpinDir[BF_BRIDGE_MAX_MOTORS];   // +1.0 normal, -1.0 reversed
+    uint8_t beep;                               // 1 on, 0 off
+    uint8_t osd[BF_BRIDGE_OSD_SIZE];            // 16 x 30 character screen
+} bf_bridge_output_t;
+
+void bf_bridge_set_eeprom_filename(const char *filename);
+void bf_bridge_init(void);
+void bf_bridge_reset_rc(void);
+void bf_bridge_set_rc(const float channels[BF_BRIDGE_RC_CHANNELS]);
+void bf_bridge_step(uint64_t dtUs, const bf_bridge_sensors_t *sensors, bf_bridge_output_t *out);
+void bf_bridge_set_debug(uint8_t mode, uint8_t index, int16_t value);
+void bf_bridge_update_serial(void);
+void bf_bridge_stop_serial(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // SIMITL_BF_BRIDGE_H
