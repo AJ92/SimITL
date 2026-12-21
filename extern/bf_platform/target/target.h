@@ -28,12 +28,15 @@
 #undef SCHEDULER_GYRO_SPIN_WAIT
 #define SCHEDULER_GYRO_SPIN_WAIT 0
 
-// Run virtual gyro & PID at 4 kHz (matching SimITL 8 kHz physics step)
+// Match the virtual gyro rate to the 8 kHz (125 us) physics step in Sim::simStep().
+// Upstream gyro_init.c sets gyroSampleRateHz from VIRTUAL_GYRO_SAMPLE_RATE_HZ for GYRO_VIRTUAL.
+// With 8 kHz gyro sampling, PID runs at 4 kHz when pid_process_denom = 2 and 8 kHz when pid_process_denom = 1.
+// Setting 4000 Hz halves both rates (4 kHz gyro / 2 kHz PID on existing pid_process_denom = 2 EEPROMs).
 #undef TASK_GYROPID_DESIRED_PERIOD
-#define TASK_GYROPID_DESIRED_PERIOD 250
+#define TASK_GYROPID_DESIRED_PERIOD 125
 
 #undef VIRTUAL_GYRO_SAMPLE_RATE_HZ
-#define VIRTUAL_GYRO_SAMPLE_RATE_HZ 4000
+#define VIRTUAL_GYRO_SAMPLE_RATE_HZ 8000
 
 // Dynamic EEPROM file path configured at runtime from StateInit.eepromName
 #undef EEPROM_FILENAME

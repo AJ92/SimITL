@@ -43,7 +43,7 @@ Game Client / Tools (unchanged C ABI: src/simitl.h + packets.h)
    ```
 3. Verify:
    - Exported `simitl_*` symbols in `libSimITL.so` / `libSimITL.dll` remain unchanged.
-   - Boot, 4 kHz gyro/PID lock, UDP RX, DShot telemetry & spin direction commands, virtual ADC battery voltage/current/sag compensation, MAX7456 OSD (`osdFlags = 0x31`), beeper, WebSocket Configurator connection (Motors tab, Motor Direction wizard, OSD tab, CLI save/reboot), and Virtual Blackbox all work cleanly.
+   - Boot, 8 kHz gyro / 4 kHz PID lock (`pid_process_denom = 2`), 1 kHz accelerometer rate, UDP RX, DShot telemetry & spin direction commands, virtual ADC battery voltage/current/sag compensation, MAX7456 OSD (`osdFlags = 0x31`), beeper, WebSocket Configurator connection (Motors tab, Motor Direction wizard, OSD tab, CLI save/reboot), and Virtual Blackbox all work cleanly.
 
 ---
 
@@ -63,8 +63,14 @@ Currently **zero patches** are required in `extern/betaflight` — SimITL builds
   schedLoopRemainingCycles = cmpTimeCycles(nextTargetCycles, nowCycles);
   ```
   Because `lastTargetCycles` is not updated unless `schedLoopRemainingCycles < schedLoopStartCycles`, on a 1 cycle/µs clock where `schedLoopStartMinCycles == 1` (`SCHED_START_LOOP_MIN_US = 1`), the resulting `schedLoopRemainingCycles` always falls in `[1, desiredPeriodCycles]`, which is never `< 1`. Once a sleep or overrun skips more than one gyro cycle, `TASK_GYRO`, `TASK_PID`, and `rxFrameCheck()` can permanently stall.
-- **Current workaround**: `bf_bridge.c` temporarily widens `schedLoopStartCycles` for a single tick after init or runtime sleeps (`needSchedulerRelock`) so `scheduler()` immediately re-locks `lastTargetCycles` without patching `scheduler.c`.
+- **Current workaround**: `bf_bridge.c` temporarily widens `schedLoopStartCycles` to `clockMicrosToCycles(getTask(TASK_GYRO)->attribute->desiredPeriodUs) + 1` for a single tick after init or runtime sleeps (`needSchedulerRelock`) so `scheduler()` immediately re-locks `lastTargetCycles` without patching `scheduler.c`.
 - **Upstream PR idea**: Update `lastTargetCycles` during overrun recovery or use `<= schedLoopStartCycles` / avoid adding `+ 1` full extra period when `schedLoopRemainingCycles` is already aligned (`0`), so discrete-step/1-cycle-per-µs simulators recover cleanly.
+
+### 2b. Virtual Gyro and Accelerometer Sample Rates (`src/main/sensors/gyro_init.c`)
+- **Behavior**: Upstream `gyro_init.c` assigns `VIRTUAL_GYRO_SAMPLE_RATE_HZ` to both `gyroSampleRateHz` and `accSampleRateHz` when `gyroHardware == GYRO_VIRTUAL` (instead of falling through to `gyroSetSampleRate()`, which used `8000 Hz` gyro and `1000 Hz` accelerometer).
+- **Reason for SimITL override**: `Sim::simStep()` steps physics and the virtual clock at `8 kHz` (`125 us`). Setting `VIRTUAL_GYRO_SAMPLE_RATE_HZ` to `4000` halved gyro sampling to `4 kHz` and halved PID rate to `2 kHz` on EEPROM configs with `pid_process_denom = 2`. Setting `VIRTUAL_GYRO_SAMPLE_RATE_HZ` to `8000` and `TASK_GYROPID_DESIRED_PERIOD` to `125` in `extern/bf_platform/target/target.h` restores `8 kHz` gyro sampling (`4 kHz` PID at denom `2`, `8 kHz` PID at denom `1`).
+- **Two-pass scheduler dispatch at 8 kHz**: In upstream `scheduler.c`, when `TASK_GYRO` runs on a tick where `nowCycles == nextTargetCycles`, `lastTargetCycles` updates to `nextTargetCycles` while `nextTargetCycles` stays unchanged for the rest of that call. The non-realtime guard (`schedLoopRemainingCycles > CHECK_GUARD_MARGIN_US`) then sees `0 > 2` (false) and skips all non-realtime tasks (`RX`, `ACC`, `ATTITUDE`, `OSD`, `SERIAL`, `BATTERY`, `BEEPER`). When the gyro period equals the `125 us` step, a single `scheduler()` call per step permanently starves non-realtime tasks. Calling `scheduler()` a second time at the same virtual timestamp in `bf_bridge.c` (when `simitlSleepTimer == 0`) matches real hardware's `while (true) scheduler();` loop: the second call sees `schedLoopRemainingCycles == 125`, skips `TASK_GYRO`, and dispatches one pending non-realtime task.
+- **Accelerometer rate decoupling**: Because upstream ties `accSampleRateHz` to `VIRTUAL_GYRO_SAMPLE_RATE_HZ`, `applyPostInitTweaks()` in `extern/bf_platform/bf_bridge.c` resets `gyro.accSampleRateHz` and `acc.sampleRateHz` to `1000 Hz`, rebuilds the accelerometer low-pass filter via `accInitFilters()`, and reschedules `TASK_ACCEL` to `1000 Hz`. This prevents `TASK_ACCEL` and `TASK_ATTITUDE` from running at `8 kHz` while keeping accelerometer filtering and jerk scaling accurate.
 
 ### 3. Hosted / Non-ARM `build/atomic.h` Guard for `USE_DSHOT` on SIMULATOR
 - **Issue**: Enabling `USE_DSHOT` on `SIMULATOR` compiles `drivers/dshot.c`, which includes `build/atomic.h`. `src/platform/SIMULATOR/include/platform/platform.h` does not currently define `PLATFORM_CUSTOM_BASEPRI_NB` or no-op `__get_BASEPRI` / `__set_BASEPRI*` helpers.
