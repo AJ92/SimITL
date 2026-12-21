@@ -55,6 +55,7 @@ typedef struct {
 void bf_bridge_set_eeprom_filename(const char *filename);
 void bf_bridge_init(void);
 void bf_bridge_reset_rc(void);
+void bf_bridge_reset_battery(void);
 void bf_bridge_set_rc(const float channels[BF_BRIDGE_RC_CHANNELS]);
 void bf_bridge_step(uint64_t dtUs, const bf_bridge_sensors_t *sensors, bf_bridge_output_t *out);
 void bf_bridge_set_debug(uint8_t mode, uint8_t index, int16_t value);

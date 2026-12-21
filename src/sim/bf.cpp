@@ -16,6 +16,10 @@ namespace SimITL {
       bf_bridge_reset_rc();
     }
 
+    void resetBattery() {
+      bf_bridge_reset_battery();
+    }
+
     void setRcData(const float (&data)[8]) {
       bf_bridge_set_rc(data);
     }

@@ -25,6 +25,12 @@ namespace SimITL{
     void resetRcData();
 
     /**
+     * \brief Resets Betaflight battery current-meter accumulators (mAh drawn).
+     * Call this function when the simulated battery is replaced or recharged.
+     */
+    void resetBattery();
+
+    /**
      * \brief Feeds normalized RC channel values [-1.0, 1.0] to Betaflight.
      */
     void setRcData(const float (&data)[8]);

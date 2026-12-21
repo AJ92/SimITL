@@ -62,6 +62,7 @@ namespace SimITL{
     mSimState->batteryState.batVoltage = 0.1f;
     mSimState->batteryState.batVoltageSag = 0.1f;
     mSimState->batteryState.batCapacity = mSimState->stateInit.quadBatCapacityCharged;
+    mSimState->batteryState.mAhDrawn = 0.0;
     mSimState->batteryState.vSagFiltered = 0.0f;
     mSimState->batteryState.vPolarization = 0.0f;
 
@@ -1114,22 +1115,9 @@ namespace SimITL{
     return acceleration;
   }
 
-  void Physics::updateCommands(CommandType commands){
-    switch (commands)
-    {
-    case CommandType::Repair:
-      repair();
-      break;
-    case CommandType::Reset:
-      reset();
-      break;
-    default:
-      break;
-    }
-  }
-
   void Physics::repair(){
     mSimState->batteryState.batCapacity = mSimState->stateInit.quadBatCapacityCharged;
+    mSimState->batteryState.mAhDrawn = 0.0;
     mSimState->batteryState.vSagFiltered = 0.0f;
     mSimState->batteryState.vPolarization = 0.0f;
     for(int i = 0; i < 4; i++){
