@@ -61,6 +61,8 @@ namespace SimITL{
 
   void Sim::reinitPhysics(const StateInit& stateInit){
     mPhysics.initState(stateInit);
+    // Reset Betaflight mAh tracking because initState() restores a full battery.
+    BF::resetBattery();
   }
 
   void Sim::update(const StateInput& stateInput){
@@ -95,8 +97,20 @@ namespace SimITL{
   }
 
   void Sim::command(const CommandType cmd){
-    mPhysics.updateCommands(cmd);
-  };
+    switch (cmd)
+    {
+    case CommandType::Repair:
+      mPhysics.repair();
+      // Reset Betaflight mAh tracking because repair() restores a full battery.
+      BF::resetBattery();
+      break;
+    case CommandType::Reset:
+      mPhysics.reset();
+      break;
+    default:
+      break;
+    }
+  }
 
   void Sim::simStep() {
     for (auto k = 0u; (total_delta - DELTA) >= 0; k++) {

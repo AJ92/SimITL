@@ -22,6 +22,7 @@
 #include "drivers/accgyro/accgyro_virtual.h"
 #include "drivers/sound_beeper.h"
 #include "drivers/system.h"
+#include "drivers/time.h"
 #include "fc/init.h"
 #include "fc/runtime_config.h"
 #include "fc/tasks.h"
@@ -32,6 +33,7 @@
 #include "scheduler/scheduler.h"
 #include "sensors/acceleration.h"
 #include "sensors/battery.h"
+#include "sensors/current.h"
 #include "sensors/gyro.h"
 #include "sensors/sensors.h"
 
@@ -106,6 +108,11 @@ static void applyPostInitTweaks(void)
     }
 #endif
 
+    // Clear any battery-continue mAh offset after re-init
+#ifdef USE_BATTERY_CONTINUE
+    setMAhDrawn(0);
+#endif
+
     // Clear CLI mode after re-init
     cliMode = 0;
 }
@@ -130,6 +137,35 @@ void bf_bridge_reset_rc(void)
 #if ENABLE_RX_UDP
     rxUpdateUdpChannels(rcDataCache, SIMULATOR_MAX_RC_CHANNELS);
 #endif
+}
+
+void bf_bridge_reset_battery(void)
+{
+    if (!initialized) {
+        return;
+    }
+
+    // Sync ibatLastServiced to the current virtual time before zeroing the meters.
+    // The second call with the same timestamp has lastUpdateAt == 0, so it copies
+    // the reset mAh value (0) into battery.c without integrating any old current.
+    const timeUs_t nowUs = micros();
+    batteryUpdateCurrentMeter(nowUs);
+
+    currentMeterADCInit();
+#ifdef USE_VIRTUAL_CURRENT_METER
+    currentMeterVirtualInit();
+#endif
+#ifdef USE_ESC_SENSOR
+    currentMeterESCInit();
+#endif
+#ifdef USE_MSP_CURRENT_METER
+    currentMeterMSPInit();
+#endif
+#ifdef USE_BATTERY_CONTINUE
+    setMAhDrawn(0);
+#endif
+
+    batteryUpdateCurrentMeter(nowUs);
 }
 
 void bf_bridge_set_rc(const float channels[BF_BRIDGE_RC_CHANNELS])

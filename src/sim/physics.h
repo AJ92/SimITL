@@ -30,10 +30,14 @@ namespace SimITL{
       void initState(const StateInit& state);
 
       /**
-       * \brief executes commands.
-       * \param[in] commands The commands to execute.
+       * \brief Restores battery capacity and resets motor temperatures and fault status.
        */
-      void updateCommands(CommandType commands);
+      void repair();
+
+      /**
+       * \brief Resets linear/angular velocities, acceleration, and ESC PWM delay buffers.
+       */
+      void reset();
 
       /**
        * \brief Process the state update, and stages it for update calls.
@@ -95,9 +99,6 @@ namespace SimITL{
                             StateInput& state,
                             const std::array<MotorState, 4>& motors,
                             float motorsTorque);
-
-      void repair();
-      void reset();
 
       SimState* mSimState = nullptr;
 
