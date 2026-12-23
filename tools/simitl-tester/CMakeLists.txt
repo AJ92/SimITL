@@ -16,6 +16,11 @@ target_include_directories(simitl-tester PUBLIC
   "../../lib"
 )
 
+set_target_properties(simitl-tester PROPERTIES
+  BUILD_RPATH "$ORIGIN"
+  INSTALL_RPATH "$ORIGIN"
+)
+
 target_compile_features(simitl-tester PUBLIC cxx_std_17)
 
 if (UNIX)

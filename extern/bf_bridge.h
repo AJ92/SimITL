@@ -62,6 +62,10 @@ void bf_bridge_set_debug(uint8_t mode, uint8_t index, int16_t value);
 void bf_bridge_update_serial(void);
 void bf_bridge_stop_serial(void);
 
+// Build-time / diagnostic integrity check: returns number of CLI valueTable[]
+// entries whose PGN is missing from .pg_registry (0 = all valid).
+int bf_bridge_verify_cli_pgs(void);
+
 #ifdef __cplusplus
 }
 #endif
