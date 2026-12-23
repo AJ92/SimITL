@@ -8,7 +8,6 @@ add_executable(simitl-replicator
 target_include_directories(simitl-replicator PUBLIC
   "../../src"
   "../../extern"
-  "../../lib"
   "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 

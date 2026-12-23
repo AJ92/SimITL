@@ -69,7 +69,7 @@ function(_bf_parse_mk_var mk_file var_name out_var)
 endfunction()
 
 function(bf_collect_sources bf_root out_var)
-    cmake_parse_arguments(ARG "" "PG_OUT_VAR" "EXCLUDES" ${ARGN})
+    cmake_parse_arguments(ARG "" "" "EXCLUDES" ${ARGN})
 
     set(_source_mk "${bf_root}/mk/source.mk")
     set(_sitl_mk   "${bf_root}/src/platform/SIMULATOR/mk/SITL.mk")
@@ -111,23 +111,5 @@ function(bf_collect_sources bf_root out_var)
         list(APPEND _resolved "${_olc}")
     endif()
 
-    # Optionally separate all sources defining PG_REGISTER* (across pg/ and any
-    # other module) so they can be linked as direct objects without archive
-    # dead-stripping on any platform.
-    if(ARG_PG_OUT_VAR)
-        set(_pg_resolved "")
-        set(_non_pg_resolved "")
-        foreach(_src IN LISTS _resolved)
-            file(STRINGS "${_src}" _pg_hits REGEX "PG_REGISTER" LIMIT_COUNT 1)
-            if(_pg_hits)
-                list(APPEND _pg_resolved "${_src}")
-            else()
-                list(APPEND _non_pg_resolved "${_src}")
-            endif()
-        endforeach()
-        set(${ARG_PG_OUT_VAR} "${_pg_resolved}" PARENT_SCOPE)
-        set(${out_var} "${_non_pg_resolved}" PARENT_SCOPE)
-    else()
-        set(${out_var} "${_resolved}" PARENT_SCOPE)
-    endif()
+    set(${out_var} "${_resolved}" PARENT_SCOPE)
 endfunction()

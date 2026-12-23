@@ -13,7 +13,6 @@ add_executable(simitl-playback
 target_include_directories(simitl-playback PUBLIC 
   "../../src"
   "../../extern"
-  "../../lib"
   "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 

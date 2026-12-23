@@ -27,9 +27,6 @@ add_subdirectory(extern/)
 # SimITL executable
 add_subdirectory(src/)
 
-# SimITL shared memory lib for game clients to interface with a running SimITL process
-add_subdirectory(lib/)
-
 # SimITL-Tester
 # enables testing of a SimITL process without a gameclient
 add_subdirectory(tools/simitl-tester)
@@ -42,7 +39,7 @@ add_subdirectory(tools/simitl-playback)
 # headless dyno / trace runner for motor+propeller system identification
 add_subdirectory(tools/replicator)
 
-install(TARGETS simitl-replicator simitl-playback simitl-tester SimITL sitl simitlsharedmem
+install(TARGETS simitl-replicator simitl-playback simitl-tester SimITL sitl
         RUNTIME DESTINATION bin           COMPONENT Runtime
         LIBRARY DESTINATION bin           COMPONENT Runtime
         ARCHIVE DESTINATION lib/simitl    COMPONENT Development)

@@ -19,6 +19,12 @@ set(BF_EXCLUDES
     main.c
     drivers/serial_tcp.c
     io/displayport_max7456.c
+    # Unused upstream MCU modules without #ifdef guards (needed for WHOLE_ARCHIVE)
+    common/stopwatch.c
+    drivers/dma.c
+    fc/gps_lap_timer.c
+    io/displayport_hott.c
+    io/pidaudio.c
 )
 
 # On Windows/MinGW, libc already provides isalnum/tolower/strcasecmp;
@@ -30,7 +36,6 @@ endif()
 bf_collect_sources(
     "${CMAKE_CURRENT_SOURCE_DIR}/betaflight"
     BETAFLIGHT_UPSTREAM_SOURCES
-    PG_OUT_VAR BETAFLIGHT_PG_SOURCES
     EXCLUDES ${BF_EXCLUDES}
 )
 
@@ -44,10 +49,17 @@ set(BF_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/bf_bridge.h"
 )
 
-# Shared compile configuration for Betaflight C units (kept private to extern/)
-add_library(sitl_compile_opts INTERFACE)
-target_compile_features(sitl_compile_opts INTERFACE c_std_11)
-target_compile_definitions(sitl_compile_opts INTERFACE
+add_library(
+    sitl
+    STATIC
+    # SHARED won't work as PG linker section symbols must live in the final binary
+    ${BETAFLIGHT_UPSTREAM_SOURCES}
+    ${BF_PLATFORM_SOURCES}
+)
+
+target_compile_features(sitl PRIVATE c_std_11)
+
+target_compile_definitions(sitl PRIVATE
     SITL
     SIMULATOR
     SIMULATOR_BUILD=1
@@ -65,7 +77,7 @@ target_compile_definitions(sitl_compile_opts INTERFACE
 # - Only bf_platform/target provides target.h (which wraps upstream SITL/target.h)
 # - All core Betaflight headers come directly from extern/betaflight/src/main
 # - Platform headers come directly from extern/betaflight/src/platform/SIMULATOR
-target_include_directories(sitl_compile_opts INTERFACE
+target_include_directories(sitl PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/bf_platform/target"
     "${CMAKE_CURRENT_SOURCE_DIR}/betaflight/src/main"
     "${CMAKE_CURRENT_SOURCE_DIR}/betaflight/src/platform/SIMULATOR"
@@ -73,24 +85,6 @@ target_include_directories(sitl_compile_opts INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/bf_platform"
     "${CMAKE_CURRENT_SOURCE_DIR}/libwebsockets/include"
 )
-
-# Compile all PG_REGISTER* translation units once as an OBJECT library so
-# SimITL can link them directly (preventing static-archive stripping of
-# .pg_registry entries on both ELF and Windows PE/COFF) while libsitl.a
-# remains a complete standalone archive.
-add_library(sitl_pg OBJECT ${BETAFLIGHT_PG_SOURCES})
-target_link_libraries(sitl_pg PRIVATE sitl_compile_opts)
-set_property(TARGET sitl_pg PROPERTY POSITION_INDEPENDENT_CODE ON)
-
-add_library(
-    sitl
-    STATIC
-    # SHARED won't work as PG linker section symbols must live in the final binary
-    ${BETAFLIGHT_UPSTREAM_SOURCES}
-    ${BF_PLATFORM_SOURCES}
-    $<TARGET_OBJECTS:sitl_pg>
-)
-target_link_libraries(sitl PRIVATE sitl_compile_opts)
 
 # Consumers of sitl (SimITL / tools) only see extern/ (bf_bridge.h), never BF internals
 target_include_directories(sitl PUBLIC
