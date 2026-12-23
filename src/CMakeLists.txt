@@ -17,26 +17,23 @@ add_library(
 if (WIN32)
   set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -T${CMAKE_SOURCE_DIR}/extern/bf_platform/link/sitl_win.ld")
 elseif (NOT APPLE)
-  set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -T${CMAKE_SOURCE_DIR}/extern/betaflight/src/platform/SIMULATOR/link/sitl.ld")
+  set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -T${CMAKE_SOURCE_DIR}/extern/betaflight/src/platform/SIMULATOR/link/sitl.ld -Wl,--no-undefined")
 endif()
 
 target_include_directories(SimITL PUBLIC
   "./"
   "../extern"
-  "../lib"
 )
 
 target_compile_features(SimITL PUBLIC cxx_std_17)
 
-# Pass all PG_REGISTER* objects directly to the linker so KEEP(*(.pg_registry))
-# retains every registered PG on both ELF and Windows PE/COFF, while linking
-# the rest of libsitl.a normally so unused upstream objects stay excluded.
-target_sources(SimITL PRIVATE $<TARGET_OBJECTS:sitl_pg>)
-
-target_link_libraries(SimITL
-  PRIVATE sitl             # bf sitl + platform bridge
-  PUBLIC  simitlsharedmem  # shared mem for game client communication
-)
+# Whole-archive sitl privately so KEEP(*(.pg_registry)) retains every compiled
+# PG entry on both Linux and Windows without propagating into tool executables.
+if (CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
+  target_link_libraries(SimITL PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,sitl>)
+else()
+  target_link_libraries(SimITL PRIVATE -Wl,--whole-archive sitl -Wl,--no-whole-archive)
+endif()
 
 if (UNIX)
   target_link_libraries(SimITL PUBLIC -lpthread)

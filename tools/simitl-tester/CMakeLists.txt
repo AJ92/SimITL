@@ -13,7 +13,6 @@ add_executable(simitl-tester
 target_include_directories(simitl-tester PUBLIC 
   "../../src"
   "../../extern"
-  "../../lib"
 )
 
 set_target_properties(simitl-tester PROPERTIES

@@ -8,8 +8,6 @@
 #include "util/vector_math.h"
 #include "network/packets.h"
 
-#include "sharedmem.h"
-
 #include "util/LowPassFilter.h"
 #include "util/SimplexNoise.h"
 #include "util/SampleCurve.h"

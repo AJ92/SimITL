@@ -4,7 +4,7 @@
 
 SimITL previously maintained a fork of Betaflight with inline patches plus ~28 shadow/override files (~7,250 LOC) under `extern/betaflightext/` and a hand-maintained ~110-file CMake list in `extern/CMakeLists.txt`. This made catching up with upstream Betaflight slow and error-prone.
 
-SimITL now links **unmodified upstream Betaflight** (tracked via our fork branch `feat/upstreaming` in `extern/betaflight`) behind two strict boundaries while preserving the `SimITL` C ABI (`src/simitl.h`, `src/network/packets.h`, `lib/sharedmem.h`) unchanged:
+SimITL now links **unmodified upstream Betaflight** (tracked via our fork branch `feat/upstreaming` in `extern/betaflight`) behind two strict boundaries while preserving the `SimITL` C ABI (`src/simitl.h`, `src/network/packets.h`) unchanged:
 
 ```
 Game Client / Tools (unchanged C ABI: src/simitl.h + packets.h)
