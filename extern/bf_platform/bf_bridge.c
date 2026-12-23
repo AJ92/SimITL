@@ -10,12 +10,14 @@
 #include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "platform.h"
 
 #include "build/debug.h"
 #include "cli/cli.h"
+#include "cli/settings.h"
 #include "common/maths.h"
 #include "common/printf_serial.h"
 #include "config/feature.h"
@@ -29,6 +31,7 @@
 #include "flight/imu.h"
 #include "io/gps.h"
 #include "pg/beeper_dev.h"
+#include "pg/pg.h"
 #include "rx/rx.h"
 #include "scheduler/scheduler.h"
 #include "sensors/acceleration.h"
@@ -126,6 +129,7 @@ void bf_bridge_init(void)
 {
     runBetaflightInit();
     applyPostInitTweaks();
+    bf_bridge_verify_cli_pgs();
     initialized = true;
 }
 
@@ -347,4 +351,23 @@ void bf_bridge_update_serial(void)
 void bf_bridge_stop_serial(void)
 {
     wsStop();
+}
+
+int bf_bridge_verify_cli_pgs(void)
+{
+    int missing = 0;
+
+    for (uint32_t i = 0; i < valueTableEntryCount; i++) {
+        const clivalue_t *val = &valueTable[i];
+        if (pgFind(val->pgn) == NULL) {
+            fprintf(stderr,
+                    "[pg-verify] ERROR: CLI setting '%s' (index %u) references unregistered PGN %u\n",
+                    val->name ? val->name : "<null>",
+                    (unsigned)i,
+                    (unsigned)(val->pgn & PGR_PGN_MASK));
+            missing++;
+        }
+    }
+
+    return missing;
 }
