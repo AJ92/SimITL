@@ -37,6 +37,14 @@ namespace SimITL{
     return rpm / 60.0f;
   }
 
+  inline float signedMotorPwm(const MotorState& motor) {
+    if (motor.pwm == 0.0f) {
+      return 0.0f;
+    }
+    const float spinDir = (motor.spinDirection < 0.0f) ? -1.0f : 1.0f;
+    return motor.pwm * spinDir;
+  }
+
   static int s_update_err_cnt = 0;
 
   bool Physics::checkSimState(){
@@ -292,10 +300,9 @@ namespace SimITL{
 
     mSimState->stateOutput.linearVelocity = mSimState->stateInput.linearVelocity;
 
-    mSimState->stateOutput.motorOutput[0] = mSimState->motorsState[0].pwm;
-    mSimState->stateOutput.motorOutput[1] = mSimState->motorsState[1].pwm;
-    mSimState->stateOutput.motorOutput[2] = mSimState->motorsState[2].pwm;
-    mSimState->stateOutput.motorOutput[3] = mSimState->motorsState[3].pwm;
+    for (int i = 0; i < 4; i++) {
+      mSimState->stateOutput.motorOutput[i] = signedMotorPwm(mSimState->motorsState[i]);
+    }
 
     mSimState->stateOutput.motorRpm[0] = mSimState->motorsState[0].rpm;
     mSimState->stateOutput.motorRpm[1] = mSimState->motorsState[1].rpm;
@@ -466,7 +473,7 @@ namespace SimITL{
 
     float batteryCurrent = 0.0f;
     for(int i = 0; i < 4; i++){
-      const float duty = clamp(mSimState->motorsState[i].pwm, 0.0f, 1.0f);
+      const float duty = clamp(std::abs(mSimState->motorsState[i].pwm), 0.0f, 1.0f);
       batteryCurrent += std::abs(mSimState->motorsState[i].current) * duty;
     }
 
@@ -770,21 +777,25 @@ namespace SimITL{
       float volts = 0.0f;
 
       
+      // Apply ESC spin direction before transport delay and inductive filtering
+      // so mid-air 3D reversals keep timing aligned and ramp smoothly through zero.
+      const float signedPwm = signedMotorPwm(motors[i]);
+
       if(mSimState->stateInput.openLoop == 1){
         // Apply low-throttle effective ESC duty before the inductive low-pass filter.
-        const float effectiveDuty = escEffectiveDuty(i, motors[i].pwm);
+        const float effectiveDuty = escEffectiveDuty(i, signedPwm);
         volts = motors[i].pwmLowPassFilter.update(effectiveDuty, dt, 500.0f) * vbat;
       }
       else{
         //delayed response
         auto& pwmBuf = mPwmDelay[i];
-        // 1. Push the fresh PWM command into the internal ring buffer
+        // 1. Push the fresh signed PWM command into the internal ring buffer
         if (pwmBuf.count == PwmDelayBuffer::kCapacity) {
             pwmBuf.head = (pwmBuf.head + 1) % PwmDelayBuffer::kCapacity;
             pwmBuf.count--;
         }
         const size_t pwmTail = (pwmBuf.head + pwmBuf.count) % PwmDelayBuffer::kCapacity;
-        pwmBuf.samples[pwmTail] = motors[i].pwm;
+        pwmBuf.samples[pwmTail] = signedPwm;
         pwmBuf.count++;
 
         // 2. The ESC latency: a DShot600 frame (27 us), the ESC's control loop and
@@ -798,7 +809,7 @@ namespace SimITL{
         }
 
         // 3. Extract the delayed PWM value once the buffer is full
-        float delayed_pwm = motors[i].pwm;
+        float delayed_pwm = signedPwm;
         while (pwmBuf.count > delay_samples) {
             delayed_pwm = pwmBuf.samples[pwmBuf.head];
             pwmBuf.head = (pwmBuf.head + 1) % PwmDelayBuffer::kCapacity;
@@ -810,12 +821,6 @@ namespace SimITL{
         const float effectiveDuty = escEffectiveDuty(i, delayed_pwm);
         volts = motors[i].pwmLowPassFilter.update(effectiveDuty, dt, 1000.0f) * vbat;
       }
-
-      // ESC spin direction (set via DShot spin direction commands): a reversed
-      // ESC drives the motor in the opposite direction = negative drive voltage.
-      // The motor model (back-EMF, friction, clamping) then handles the sign.
-      const float spinDir = (motors[i].spinDirection < 0.0f) ? -1.0f : 1.0f;
-      volts *= spinDir;
 
       const float min_kV = std::max(kV, 0.0001f);
       const MotorResistance resistance = motorResistanceAtTemp(i, motors[i].temp);

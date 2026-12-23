@@ -25,6 +25,8 @@
 #include "common/time.h"
 #include "common/utils.h"
 
+#include "config/feature.h"
+
 #include "drivers/dshot.h"
 #include "drivers/dshot_command.h"
 #include "drivers/motor_impl.h"
@@ -40,6 +42,8 @@
 #include "dshot_sim.h"
 
 #define DSHOT_SIM_BEEP_DURATION_US 150000
+#define DSHOT_3D_REVERSE_RANGE     (DSHOT_3D_FORWARD_MIN_THROTTLE - 1 - DSHOT_MIN_THROTTLE)
+#define DSHOT_3D_FORWARD_RANGE     (DSHOT_MAX_THROTTLE - DSHOT_3D_FORWARD_MIN_THROTTLE)
 
 // Globals normally provided by per-MCU DShot hardware drivers
 bool useDshotTelemetry = false;
@@ -58,8 +62,11 @@ typedef struct {
 } dshotSimTelemetry_t;
 
 static dshotSimTelemetry_t simTelemetry[MAX_SUPPORTED_MOTORS];
-static float dshotLastValue[MAX_SUPPORTED_MOTORS];
+static uint16_t dshotStagedFrame[MAX_SUPPORTED_MOTORS];
+static uint16_t dshotLastFrame[MAX_SUPPORTED_MOTORS];
 static uint8_t simSpinDirection[MAX_SUPPORTED_MOTORS];
+static bool sim3dMode[MAX_SUPPORTED_MOTORS];
+static int8_t sim3dFrameDirection[MAX_SUPPORTED_MOTORS];
 static bool simBeepActive = false;
 static timeUs_t simBeepUntilUs = 0;
 static uint32_t edtCycleCounter = 0;
@@ -81,13 +88,20 @@ int dshotSimGetMotorDirection(uint8_t index)
     if (index >= MAX_SUPPORTED_MOTORS) {
         return 1;
     }
+
+    int baseDirection = 1;
     switch (simSpinDirection[index]) {
     case DSHOT_CMD_SPIN_DIRECTION_2:
     case DSHOT_CMD_SPIN_DIRECTION_REVERSED:
-        return -1;
+        baseDirection = -1;
+        break;
     default:
-        return 1;
+        baseDirection = 1;
+        break;
     }
+
+    const int frameDirection = (sim3dFrameDirection[index] < 0) ? -1 : 1;
+    return baseDirection * frameDirection;
 }
 
 void dshotSimUpdate(void)
@@ -120,6 +134,15 @@ static void dshotSimHandleCommand(uint8_t motorIndex, uint8_t command)
     case DSHOT_CMD_SPIN_DIRECTION_NORMAL:
     case DSHOT_CMD_SPIN_DIRECTION_REVERSED:
         simSpinDirection[motorIndex] = command;
+        break;
+
+    case DSHOT_CMD_3D_MODE_ON:
+        sim3dMode[motorIndex] = true;
+        break;
+
+    case DSHOT_CMD_3D_MODE_OFF:
+        sim3dMode[motorIndex] = false;
+        sim3dFrameDirection[motorIndex] = 1;
         break;
 
     default:
@@ -218,36 +241,74 @@ static void dshotDisableMotors(void)
 {
 }
 
-static void dshotWriteMotor(uint8_t index, float value)
+static void dshotApplyFrame(uint8_t index, uint16_t frame)
 {
-    if (index >= MAX_SUPPORTED_MOTORS) {
+    dshotLastFrame[index] = frame;
+
+    if (frame < DSHOT_MIN_THROTTLE) {
+        if (frame > DSHOT_CMD_MOTOR_STOP) {
+            dshotSimHandleCommand(index, (uint8_t)frame);
+        }
+        simitlMotorsPwm[index] = 0;
+        sim3dFrameDirection[index] = 1;
         return;
     }
 
-    dshotLastValue[index] = value;
+    // In 3D mode, Betaflight encodes reverse throttle in [48..1047] and forward
+    // throttle in [1048..2047] instead of using spin-direction commands.
+    const bool is3d = sim3dMode[index] || featureIsEnabled(FEATURE_3D);
+    if (is3d) {
+        if (frame < DSHOT_3D_FORWARD_MIN_THROTTLE) {
+            const float pwm = ((float)frame - DSHOT_MIN_THROTTLE) * 1000.0f / DSHOT_3D_REVERSE_RANGE;
+            simitlMotorsPwm[index] = (int16_t)constrain(lrintf(pwm), 0, 1000);
+            sim3dFrameDirection[index] = -1;
+        } else {
+            const float pwm = ((float)frame - DSHOT_3D_FORWARD_MIN_THROTTLE) * 1000.0f / DSHOT_3D_FORWARD_RANGE;
+            simitlMotorsPwm[index] = (int16_t)constrain(lrintf(pwm), 0, 1000);
+            sim3dFrameDirection[index] = 1;
+        }
+        return;
+    }
 
-    const float pwm = (value - DSHOT_MIN_THROTTLE) * 1000.0f / DSHOT_RANGE;
+    sim3dFrameDirection[index] = 1;
+    const float pwm = ((float)frame - DSHOT_MIN_THROTTLE) * 1000.0f / DSHOT_RANGE;
     simitlMotorsPwm[index] = (int16_t)constrain(lrintf(pwm), 0, 1000);
 }
 
 static void dshotWriteMotorInt(uint8_t index, uint16_t value)
 {
-    if (value > DSHOT_CMD_MOTOR_STOP && value < DSHOT_MIN_THROTTLE) {
-        dshotSimHandleCommand(index, (uint8_t)value);
+    if (index >= MAX_SUPPORTED_MOTORS) {
+        return;
     }
-    dshotWriteMotor(index, (float)value);
+
+    // Replace motor throttle with the active inline DShot command while the
+    // upstream command queue processes, matching real Betaflight DShot drivers.
+    if (dshotCommandIsProcessing()) {
+        value = dshotCommandGetCurrent(index);
+    }
+
+    dshotStagedFrame[index] = value;
+}
+
+static void dshotWriteMotor(uint8_t index, float value)
+{
+    const long rounded = lrintf(value);
+    const uint16_t frame = (uint16_t)constrain(rounded, 0, DSHOT_MAX_THROTTLE);
+    dshotWriteMotorInt(index, frame);
 }
 
 static void dshotUpdateComplete(void)
 {
-    // Drain upstream inline DShot command queue (spin direction, beacons, etc.)
-    if (!dshotCommandQueueEmpty() && dshotCommandOutputIsEnabled(dshotMotorCount)) {
-        for (uint8_t i = 0; i < dshotMotorCount && i < MAX_SUPPORTED_MOTORS; i++) {
-            const uint8_t cmd = dshotCommandGetCurrent(i);
-            if (cmd > DSHOT_CMD_MOTOR_STOP && cmd < DSHOT_MIN_THROTTLE) {
-                dshotSimHandleCommand(i, cmd);
-            }
-        }
+    // Gate transmission with the upstream DShot command state machine before
+    // applying the staged frames. Do not read dshotCommandGetCurrent() after
+    // dshotCommandOutputIsEnabled(), because popping the final command exposes
+    // the next stale ring-buffer slot.
+    if (!dshotCommandQueueEmpty() && !dshotCommandOutputIsEnabled(dshotMotorCount)) {
+        return;
+    }
+
+    for (uint8_t i = 0; i < dshotMotorCount && i < MAX_SUPPORTED_MOTORS; i++) {
+        dshotApplyFrame(i, dshotStagedFrame[i]);
     }
 }
 
@@ -255,7 +316,8 @@ static void dshotShutdown(void)
 {
     for (int i = 0; i < MAX_SUPPORTED_MOTORS; i++) {
         simitlMotorsPwm[i] = 0;
-        dshotLastValue[i] = 0.0f;
+        dshotStagedFrame[i] = DSHOT_CMD_MOTOR_STOP;
+        dshotLastFrame[i] = DSHOT_CMD_MOTOR_STOP;
     }
 }
 
@@ -274,7 +336,7 @@ static bool dshotIsMotorIdle(unsigned index)
     if (index >= MAX_SUPPORTED_MOTORS) {
         return true;
     }
-    return dshotLastValue[index] < DSHOT_MIN_THROTTLE;
+    return dshotLastFrame[index] < DSHOT_MIN_THROTTLE;
 }
 
 static const motorVTable_t dshotVTable = {
@@ -309,6 +371,17 @@ bool dshotPwmDevInit(motorDevice_t *device, const motorDevConfig_t *motorDevConf
     dshotMotorCount = device->count;
     useDshotTelemetry = motorDevConfig->useDshotTelemetry;
     pwmMotorCount = device->count;
+
+    for (int i = 0; i < MAX_SUPPORTED_MOTORS; i++) {
+        dshotStagedFrame[i] = DSHOT_CMD_MOTOR_STOP;
+        dshotLastFrame[i] = DSHOT_CMD_MOTOR_STOP;
+        sim3dMode[i] = false;
+        sim3dFrameDirection[i] = 1;
+        if (simSpinDirection[i] == DSHOT_CMD_SPIN_DIRECTION_REVERSED) {
+            simSpinDirection[i] = DSHOT_CMD_SPIN_DIRECTION_NORMAL;
+        }
+    }
+    simBeepActive = false;
 
     for (int i = 0; i < MAX_SUPPORTED_MOTORS && i < device->count; i++) {
         pwmMotors[i].enabled = true;
