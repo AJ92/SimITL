@@ -148,7 +148,8 @@ struct StateInput{
   // charged battery voltage
   float vbat = 0.0f;
 
-  // 1 true 0 false
+  // 0: SimITL keeps its 8 kHz rotation and velocities.
+  // Non-zero: SimITL adopts host rotation, linearVelocity, and angularVelocity (collision or teleport).
   uint8_t contact = 0;
 
   // 1: bypass Betaflight PID and use motorPwm[] directly

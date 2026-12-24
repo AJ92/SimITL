@@ -118,6 +118,8 @@ namespace SimITL{
 
       // Accumulated world-frame velocity impulses from host contact corrections.
       vec3 mContactVelocityResidual{0.0f, 0.0f, 0.0f};
+      // True after SimITL adopts an initial rotation matrix from the host.
+      bool mHasRotation = false;
 
       // Internal per-motor PWM transport delay buffer (kept private to Physics so MotorState stays clean)
       struct PwmDelayBuffer {

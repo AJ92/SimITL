@@ -83,6 +83,7 @@ namespace SimITL{
     }
 
     mContactVelocityResidual = {0.0f, 0.0f, 0.0f};
+    mHasRotation = false;
 
     initRotorAeroParams();
     initMotorElectricalParams();
@@ -225,32 +226,41 @@ namespace SimITL{
   void Physics::updateState(const StateInput& state){
     BF::setDebugValue(E_DEBUG_SIM, 2, state.contact * 1000);
 
-    //angular velocity update
+    // Single-authority coupling:
+    // - contact == 0: SimITL owns 8 kHz rotation, linear velocity, and angular velocity.
+    // - contact != 0: SimITL adopts 100% of host collision or teleport state.
+    const bool adoptHostState = (state.contact != 0);
+    const bool adoptHostRotation = adoptHostState || !mHasRotation;
+
     vec3 currentAngularVelocity;
     copy(currentAngularVelocity, mSimState->stateInput.angularVelocity);
-    vec3 newAngularVelocity;
-    copy(newAngularVelocity, state.angularVelocity);
-    vec3 angularVelocityDiff = newAngularVelocity - currentAngularVelocity;
-    float i_angular = (state.contact == 1) ? 0.5f : 0.0f;
-    //linear interpolation, strength defined by diff between states
-    newAngularVelocity = currentAngularVelocity + angularVelocityDiff * i_angular;
+    vec3 newAngularVelocity = currentAngularVelocity;
 
-    //linear velocity update
     vec3 currentLinearVelocity;
     copy(currentLinearVelocity, mSimState->stateInput.linearVelocity);
-    vec3 newLinearVelocity;
-    copy(newLinearVelocity, state.linearVelocity);
-    vec3 linearVelocityDiff = newLinearVelocity - currentLinearVelocity;
-    float i_linear = (state.contact == 1) ? 0.75f : 0.0f;
-    //linear interpolation, strength defined by diff between states
-    const vec3 appliedVelocityDelta = linearVelocityDiff * i_linear;
-    newLinearVelocity = currentLinearVelocity + appliedVelocityDelta;
+    vec3 newLinearVelocity = currentLinearVelocity;
 
-    // Accumulate host contact velocity impulses so updateGyro() drains them into specific force.
-    mContactVelocityResidual = mContactVelocityResidual + appliedVelocityDelta;
+    if (adoptHostState) {
+      copy(newAngularVelocity, state.angularVelocity);
+      copy(newLinearVelocity, state.linearVelocity);
 
-    //copy data
-    memcpy( (void *)&(mSimState->stateInput), (const void *)(&state), sizeof(StateInput) );
+      // Accumulate host contact velocity impulses so updateGyro() drains them into specific force.
+      const vec3 appliedVelocityDelta = newLinearVelocity - currentLinearVelocity;
+      mContactVelocityResidual = mContactVelocityResidual + appliedVelocityDelta;
+    }
+
+    mat3 preservedRotation;
+    if (!adoptHostRotation) {
+      copy(preservedRotation, mSimState->stateInput.rotation);
+    }
+
+    // Copy non-kinematic inputs (RC, position, noise, damage, ground effect, contact).
+    memcpy((void *)&(mSimState->stateInput), (const void *)(&state), sizeof(StateInput));
+
+    if (!adoptHostRotation) {
+      copy(mSimState->stateInput.rotation, preservedRotation);
+    }
+    mHasRotation = true;
 
     copy(mSimState->stateInput.angularVelocity, newAngularVelocity);
     copy(mSimState->stateInput.linearVelocity, newLinearVelocity);
@@ -1173,6 +1183,7 @@ namespace SimITL{
     mSimState->stateInput.linearVelocity = {0.0f, 0.0f, 0.0f};
     mSimState->stateInput.angularVelocity = {0.0f, 0.0f, 0.0f};
     mContactVelocityResidual = {0.0f, 0.0f, 0.0f};
+    mHasRotation = false;
     for (auto& buf : mPwmDelay) {
       buf.clear();
     }
