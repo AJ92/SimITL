@@ -15,18 +15,27 @@ extern "C" {
 #define BF_BRIDGE_OSD_SIZE     (BF_BRIDGE_OSD_ROWS * BF_BRIDGE_OSD_COLS)
 
 typedef struct {
-    // Body-frame linear acceleration (m/s^2) in SimITL physics frame
+    // Body-frame specific force (m/s^2) in SimITL body frame (X=Right, Y=Up, Z=Forward)
     float acc[3];
-    // Body-frame angular velocity (rad/s) in SimITL physics frame
+    // Body-frame angular velocity (rad/s) in SimITL body frame (left-hand rule)
     float gyro[3];
-    // Orientation quaternion [x, y, z, w] in SimITL physics frame
+    // Body-to-world orientation quaternion [x, y, z, w] in SimITL frame
     float rotation[4];
 
+    // Barometer
+    float baroAltM;          // Altitude MSL (m)
+    float baroTempDegC;      // Ambient temperature (deg C)
+
     // GPS
-    int32_t gpsLat;          // deg * 1e7
-    int32_t gpsLon;          // deg * 1e7
-    int32_t gpsAltCm;        // cm
-    uint16_t gpsGroundSpeed; // cm/s
+    double gpsLatDeg;        // Latitude (deg)
+    double gpsLonDeg;        // Longitude (deg)
+    double gpsAltM;          // Altitude MSL (m)
+    float gpsGroundSpeedMs;  // 2D horizontal ground speed (m/s)
+    float gpsSpeed3dMs;      // 3D speed (m/s)
+    float gpsCourseDeg;      // Course over ground, clockwise from North [0, 360) (deg)
+    float gpsVelNorthMs;     // North velocity (m/s)
+    float gpsVelEastMs;      // East velocity (m/s)
+    float gpsVelDownMs;      // Down velocity (m/s)
 
     // Battery
     uint8_t batCellCount;

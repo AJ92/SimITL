@@ -82,6 +82,8 @@ namespace SimITL{
       mPwmDelay[i].clear();
     }
 
+    mContactVelocityResidual = {0.0f, 0.0f, 0.0f};
+
     initRotorAeroParams();
     initMotorElectricalParams();
   }
@@ -241,13 +243,36 @@ namespace SimITL{
     vec3 linearVelocityDiff = newLinearVelocity - currentLinearVelocity;
     float i_linear = (state.contact == 1) ? 0.75f : 0.0f;
     //linear interpolation, strength defined by diff between states
-    newLinearVelocity = currentLinearVelocity + linearVelocityDiff * i_linear;
+    const vec3 appliedVelocityDelta = linearVelocityDiff * i_linear;
+    newLinearVelocity = currentLinearVelocity + appliedVelocityDelta;
+
+    // Accumulate host contact velocity impulses so updateGyro() drains them into specific force.
+    mContactVelocityResidual = mContactVelocityResidual + appliedVelocityDelta;
 
     //copy data
     memcpy( (void *)&(mSimState->stateInput), (const void *)(&state), sizeof(StateInput) );
 
     copy(mSimState->stateInput.angularVelocity, newAngularVelocity);
     copy(mSimState->stateInput.linearVelocity, newLinearVelocity);
+  }
+
+  vec3 Physics::drainContactAcceleration(double dt) {
+    // Drain host contact velocity impulses into acceleration with a first-order lag.
+    // The integral of contactAcceleration * dt equals appliedVelocityDelta for any
+    // host physics step rate or variable time step.
+    constexpr float kContactImpulseTauS = 0.020f;
+    constexpr float kMinResidualVelocitySq = 1e-12f;
+
+    if (length2(mContactVelocityResidual) < kMinResidualVelocitySq) {
+      mContactVelocityResidual = {0.0f, 0.0f, 0.0f};
+      return {0.0f, 0.0f, 0.0f};
+    }
+
+    const float safeDt = std::max(static_cast<float>(dt), 1e-6f);
+    const float drainFraction = 1.0f - std::exp(-safeDt / kContactImpulseTauS);
+    const vec3 drainedVelocity = mContactVelocityResidual * drainFraction;
+    mContactVelocityResidual = mContactVelocityResidual - drainedVelocity;
+    return drainedVelocity / safeDt;
   }
 
   void Physics::updateGyro(double dt){
@@ -273,11 +298,19 @@ namespace SimITL{
       angularVelocity[2] = mSimState->gyroLowPassFilter[2].update(angularVelocity[2], dt, cutoffFreq);
     }
 
+    // Convert world angular velocity to SimITL body frame (X=Right, Y=Up, Z=Forward).
     mSimState->gyro = xform_inv(basis, angularVelocity);
 
-    //todo: validate and fix gyro attitude setup.
-    auto gravity_acceleration = vec3{0, -9.81f, 0};
-    mSimState->acc = xform_inv(basis, mSimState->acceleration + gravity_acceleration);
+    // An accelerometer measures specific force: a_world - g_world.
+    // Gravity is (0, -9.81, 0) in SimITL world coordinates (+Y is Up),
+    // so subtracting gravity adds (0, +9.81, 0).
+    // Add drained host contact acceleration so ground support gives +1g
+    // and crash impulses produce real G-spikes without biasing attitude.
+    constexpr vec3 kUpwardGravityOffset = {0.0f, 9.81f, 0.0f};
+    const vec3 contactAcceleration = drainContactAcceleration(dt);
+    const vec3 worldSpecificForce =
+        mSimState->acceleration + contactAcceleration + kUpwardGravityOffset;
+    mSimState->acc = xform_inv(basis, worldSpecificForce);
   }
 
   void Physics::updatePhysics(double dt){
@@ -348,6 +381,9 @@ namespace SimITL{
   }
 
   void Physics::updateRotation(double dt, StateInput& state) {
+    // SimITL uses a left-handed Y-Up frame (X=East/Right, Y=Up, Z=North/Forward).
+    // Angular velocity follows the left-hand rule (+X pitch down, +Y yaw CW, +Z roll left).
+    // This quaternion integration matches Unity Matrix4x4.Rotate and Rigidbody.angularVelocity.
     vec3 angularVelocity;
     copy(angularVelocity, state.angularVelocity);
     
@@ -1073,13 +1109,14 @@ namespace SimITL{
     // Add a small linear damping factor to stabilize low-speed jitters
     float linear_damping = 0.000001f;
 
-    //angular damping
+    // Angular damping in body frame.
+    // Y uses a positive sign because callers pass negative quadInvInertia.y
+    // to match the left-handed yaw reaction direction.
     vec3 bodyOmega = xform_inv(rotation, angularVelocity);
     vec3 rotDrag = {
-        -bodyOmega[0] * (fabs(bodyOmega[0]) * 0.00001f  * frameDragArea[0]  + linear_damping), // Pitch damping
-         //left hand coordsystem in SimITL, fixes rot for unity
-         bodyOmega[1] * (fabs(bodyOmega[1]) * 0.000002f * frameDragArea[1]  + linear_damping), // Yaw damping (Roughly 1/8th the resistance!)
-        -bodyOmega[2] * (fabs(bodyOmega[2]) * 0.00001f  * frameDragArea[2]  + linear_damping)  // Roll damping
+        -bodyOmega[0] * (fabs(bodyOmega[0]) * 0.00001f  * frameDragArea[0]  + linear_damping),
+         bodyOmega[1] * (fabs(bodyOmega[1]) * 0.000002f * frameDragArea[1]  + linear_damping),
+        -bodyOmega[2] * (fabs(bodyOmega[2]) * 0.00001f  * frameDragArea[2]  + linear_damping)
     };
     // cap damping, can explode to huge values
     rotDrag = clamp(rotDrag, -2.0f, 2.0f);
@@ -1135,6 +1172,7 @@ namespace SimITL{
     mSimState->acceleration = {0.0f, 0.0f, 0.0f};
     mSimState->stateInput.linearVelocity = {0.0f, 0.0f, 0.0f};
     mSimState->stateInput.angularVelocity = {0.0f, 0.0f, 0.0f};
+    mContactVelocityResidual = {0.0f, 0.0f, 0.0f};
     for (auto& buf : mPwmDelay) {
       buf.clear();
     }

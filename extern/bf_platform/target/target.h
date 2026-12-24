@@ -14,9 +14,12 @@
 #endif
 #endif
 
-// Configure upstream SITL/target.h before including it
+// Configure upstream SITL/target.h before including it.
+// Keep ENABLE_GAZEBO_BRIDGE at 0 so Betaflight uses standard multirotor defaults
+// (such as AP_HOVER_THROTTLE_DEFAULT = 1275).
+// Do not define SITL_ATTITUDE_DIRECT: run the real Mahony IMU (USE_IMU_CALC)
+// from virtual gyro, accelerometer, and GPS course-over-ground data.
 #define ENABLE_GAZEBO_BRIDGE 0
-#define SITL_ATTITUDE_DIRECT
 
 #include "target/SITL/target.h"
 

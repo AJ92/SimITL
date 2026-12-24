@@ -85,6 +85,8 @@ namespace SimITL{
       float propWindmillDrag(float rpm, float signedInflow) const;
       vec3  propHorizontalDrag(float rpm, float signedInflow, const vec3& vPerp) const;
 
+      vec3 drainContactAcceleration(double dt);
+
       void updateBat(double dt);
       float shiftedPhase(const double dt, float hz, float phase);
       mat3 motorNoise(const double dt, MotorState& motorState);
@@ -113,6 +115,9 @@ namespace SimITL{
       std::array<float, 4> mMotorOverheadR{0.05f, 0.05f, 0.05f, 0.05f};
       std::array<float, 4> mMotorKm{0.006f, 0.006f, 0.006f, 0.006f};
       std::array<float, 4> mMotorEscDutyBoost{0.06f, 0.06f, 0.06f, 0.06f};
+
+      // Accumulated world-frame velocity impulses from host contact corrections.
+      vec3 mContactVelocityResidual{0.0f, 0.0f, 0.0f};
 
       // Internal per-motor PWM transport delay buffer (kept private to Physics so MotorState stays clean)
       struct PwmDelayBuffer {

@@ -3,6 +3,20 @@
 
 #include <cstdint>
 
+/*
+ * SimITL public interface coordinate system (Left-Handed, Y-Up, matches Unity):
+ * - World axes: +X = East (m), +Y = Up (m), +Z = North (m).
+ * - Body axes:  +X = Right (m), +Y = Up (m), +Z = Forward (m).
+ * - Angular velocity (rad/s, left-hand rule):
+ *     +X = pitch nose down, +Y = yaw clockwise (nose right), +Z = roll left wing down.
+ * - Rotation matrix (StateInput.rotation[0..2]):
+ *     Row-major 3x3 body-to-world matrix (rotation[r] is row r; columns are body Right, Up, Forward).
+ * - Orientation quaternion (StateOutput.orientation):
+ *     Unit quaternion (x, y, z, w) matching Unity Matrix4x4.Rotate and SimITL::quat_to_mat3.
+ * - Inverse inertia (StateInit.quadInvInertia):
+ *     Set Y to a negative value (-abs(invInertiaY)) to match the left-handed yaw reaction sign.
+ */
+
 enum CommandType : int32_t {
   None      = 0U,
   Stop      = 1U,
@@ -59,6 +73,8 @@ struct StateInit{
   float frameDragConstant = 0.0f;
 
   float quadMass = 0.0f;
+  // Body-frame inverse inertia diagonal (1/(kg*m^2)).
+  // Set Y negative (-abs(invInertiaY)) for the left-handed yaw torque sign.
   Vec3F quadInvInertia {};
   // pack internal resistance in Ohms
   float batInternalR = 0.020f;
@@ -67,7 +83,7 @@ struct StateInit{
   float quadBatCapacityCharged  = 0.0f;
   //battery capacacity rating
   float quadBatCapacity = 0.0f;
-  //motor position in meters
+  // Motor positions in SimITL body frame (m): +X = Right, +Y = Up, +Z = Forward.
   Vec3F quadMotorPos[4] {};
 
   // motor direction 1(CW) or -1(CCW) 
@@ -104,10 +120,14 @@ struct StateInput{
   // engine, bypassing the Betaflight PID controller.
   float motorPwm[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
 
+  // World position (m): +X = East, +Y = Up, +Z = North.
   Vec3F position {};
+  // Row-major 3x3 body-to-world rotation matrix (rotation[r] is row r).
   Vec3F rotation[3] {};
 
+  // World angular velocity (rad/s, left-hand rule): +X = pitch down, +Y = yaw CW, +Z = roll left.
   Vec3F angularVelocity {};
+  // World linear velocity (m/s): +X = East, +Y = Up, +Z = North.
   Vec3F linearVelocity {};
 
   // length is amplitude per axis
@@ -135,10 +155,13 @@ struct StateInput{
   uint8_t openLoop = 0;
 };
 
-//simulation output for game
+// Simulation output for the host engine (SimITL left-handed Y-Up frame).
 struct StateOutput{
+  // Body-to-world unit quaternion (x, y, z, w) matching Unity Matrix4x4.Rotate.
   Vec4F orientation{};
+  // World angular velocity (rad/s, left-hand rule): +X = pitch down, +Y = yaw CW, +Z = roll left.
   Vec3F angularVelocity {};
+  // World linear velocity (m/s): +X = East, +Y = Up, +Z = North.
   Vec3F linearVelocity {};
 
   // motor output signal -1.0 to 1.0

@@ -22,6 +22,7 @@
 #include "common/printf_serial.h"
 #include "config/feature.h"
 #include "drivers/accgyro/accgyro_virtual.h"
+#include "drivers/barometer/barometer_virtual.h"
 #include "drivers/sound_beeper.h"
 #include "drivers/system.h"
 #include "drivers/time.h"
@@ -30,7 +31,9 @@
 #include "fc/tasks.h"
 #include "flight/imu.h"
 #include "io/gps.h"
+#include "io/gps_virtual.h"
 #include "pg/beeper_dev.h"
+#include "pg/gps.h"
 #include "pg/pg.h"
 #include "rx/rx.h"
 #include "scheduler/scheduler.h"
@@ -53,9 +56,18 @@ static const float RAD2DEG = 180.0f / 3.14159265358979323846f;
 static const float ACC_SCALE = 256.0f / 9.80665f;
 static const uint16_t SIM_ACC_SAMPLE_RATE_HZ = 1000u;
 
+// Standard ISA sea-level pressure and lapse constants (inverse of pressureToAltitude).
+static const double ISA_SEA_LEVEL_PRESSURE_PA = 101325.0;
+static const double ISA_ALTITUDE_LAPSE_PER_M = 2.25577e-5;
+static const double ISA_PRESSURE_EXPONENT = 5.25588;
+static const float BARO_NOISE_AMPLITUDE_PA = 1.5f;
+static const uint32_t GPS_MSP_UPDATE_INTERVAL_MS = 100u;
+
 static uint16_t rcDataCache[SIMULATOR_MAX_RC_CHANNELS];
 static bool initialized = false;
 static bool needSchedulerRelock = false;
+static uint32_t baroNoiseState = 0x12345678u;
+static uint32_t nextMspGpsUpdateMs = 0u;
 
 // Exposed by upstream scheduler/scheduler.c
 extern int32_t schedLoopStartCycles;
@@ -109,6 +121,20 @@ static void applyPostInitTweaks(void)
         featureEnableImmediate(FEATURE_RX_UDP);
         rxInit();
     }
+#endif
+
+    // Ensure GPS uses a simulator-fed provider when FEATURE_GPS is active.
+    // Keep GPS_VIRTUAL and GPS_MSP untouched; convert serial providers (UBLOX/NMEA)
+    // that have no virtual UART in SimITL to GPS_VIRTUAL.
+#if defined(USE_GPS) && defined(USE_VIRTUAL_GPS)
+    if (featureIsEnabled(FEATURE_GPS)) {
+        const gpsProvider_e provider = gpsConfig()->provider;
+        if (provider != GPS_VIRTUAL && provider != GPS_MSP) {
+            gpsConfigMutable()->provider = GPS_VIRTUAL;
+            gpsInit();
+        }
+    }
+    nextMspGpsUpdateMs = 0u;
 #endif
 
     // Clear any battery-continue mAh offset after re-init
@@ -183,41 +209,120 @@ void bf_bridge_set_rc(const float channels[BF_BRIDGE_RC_CHANNELS])
 #endif
 }
 
+#ifdef USE_VIRTUAL_BARO
+// Deterministic LCG noise in [-BARO_NOISE_AMPLITUDE_PA, +BARO_NOISE_AMPLITUDE_PA].
+static float nextBaroNoisePa(void)
+{
+    baroNoiseState = baroNoiseState * 1664525u + 1013904223u;
+    const float unit = (float)(baroNoiseState >> 8) * (1.0f / 16777216.0f);
+    return (unit * 2.0f - 1.0f) * BARO_NOISE_AMPLITUDE_PA;
+}
+
+static int32_t altitudeToIsaPressurePa(float altitudeM)
+{
+    const double base = fmax(1.0 - ISA_ALTITUDE_LAPSE_PER_M * (double)altitudeM, 0.05);
+    const double pressure = ISA_SEA_LEVEL_PRESSURE_PA * pow(base, ISA_PRESSURE_EXPONENT);
+    const double noisyPressure = pressure + (double)nextBaroNoisePa();
+    return (int32_t)llround(fmax(noisyPressure, 1.0));
+}
+
+static void feedBarometer(const bf_bridge_sensors_t *s)
+{
+    const int32_t pressurePa = altitudeToIsaPressurePa(s->baroAltM);
+    const int32_t tempCentiC = (int32_t)lrintf(s->baroTempDegC * 100.0f);
+    virtualBaroSet(pressurePa, tempCentiC);
+}
+#endif
+
+#ifdef USE_GPS
+static void feedGps(const bf_bridge_sensors_t *s)
+{
+    if (!featureIsEnabled(FEATURE_GPS)) {
+        return;
+    }
+
+#ifdef USE_VIRTUAL_GPS
+    if (gpsConfig()->provider == GPS_VIRTUAL) {
+        setVirtualGPS(
+            s->gpsLatDeg,
+            s->gpsLonDeg,
+            s->gpsAltM,
+            (double)s->gpsGroundSpeedMs,
+            (double)s->gpsSpeed3dMs,
+            (double)s->gpsCourseDeg,
+            (double)s->gpsVelNorthMs,
+            (double)s->gpsVelEastMs,
+            (double)s->gpsVelDownMs);
+        return;
+    }
+#endif
+
+    if (gpsConfig()->provider == GPS_MSP) {
+        const uint32_t nowMs = millis();
+        if (nextMspGpsUpdateMs != 0u && cmp32(nowMs, nextMspGpsUpdateMs) < 0) {
+            return;
+        }
+        nextMspGpsUpdateMs = nowMs + GPS_MSP_UPDATE_INTERVAL_MS;
+
+        gpsSetFixState(true);
+        gpsSol.numSat = 12;
+        gpsSol.acc.hAcc = 500;
+        gpsSol.acc.vAcc = 500;
+        gpsSol.acc.sAcc = 400;
+        gpsSol.dop.pdop = 10;
+        gpsSol.llh.lat = (int32_t)llround(s->gpsLatDeg * GPS_DEGREES_DIVIDER);
+        gpsSol.llh.lon = (int32_t)llround(s->gpsLonDeg * GPS_DEGREES_DIVIDER);
+        gpsSol.llh.altCm = (int32_t)llround(s->gpsAltM * 100.0);
+        gpsSol.groundSpeed = (uint16_t)constrain((int)lrintf(s->gpsGroundSpeedMs * 100.0f), 0, 65535);
+        gpsSol.speed3d = (uint16_t)constrain((int)lrintf(s->gpsSpeed3dMs * 100.0f), 0, 65535);
+        gpsSol.groundCourse = (uint16_t)constrain((int)lrintf(s->gpsCourseDeg * 10.0f), 0, 3600);
+        gpsSol.velned.velN = (int16_t)constrain((int)lrintf(s->gpsVelNorthMs * 100.0f), -32767, 32767);
+        gpsSol.velned.velE = (int16_t)constrain((int)lrintf(s->gpsVelEastMs * 100.0f), -32767, 32767);
+        gpsSol.velned.velD = (int16_t)constrain((int)lrintf(s->gpsVelDownMs * 100.0f), -32767, 32767);
+        gpsSol.time = nowMs;
+        GPS_update |= GPS_MSP_UPDATE;
+    }
+}
+#endif
+
 static void feedSensors(const bf_bridge_sensors_t *s)
 {
     // Virtual ADC battery feed (unmodified upstream voltage.c / current.c / battery.c)
     adcSimSetBattery(s->batVoltageSagV, s->batCurrentA);
 
-    // Virtual Accel / Gyro / Direct Quaternion
+    // Coordinate conversion from SimITL body frame (left-handed: X=Right, Y=Up, Z=Forward)
+    // to Betaflight body frame (right-handed NWU/FLU: X=Forward, Y=Left, Z=Up):
+    //   Polar vectors (specific force):  bf = (+sim.z, -sim.x, +sim.y)
+    //   Axial vectors (angular rate):    bf = (-sim.z, +sim.x, -sim.y)
     if (virtualAccDev) {
-        const int16_t ax = (int16_t)constrain((int)(-s->acc[2] * ACC_SCALE), -32767, 32767);
-        const int16_t ay = (int16_t)constrain((int)( s->acc[0] * ACC_SCALE), -32767, 32767);
-        const int16_t az = (int16_t)constrain((int)( s->acc[1] * ACC_SCALE), -32767, 32767);
+        const int16_t ax = (int16_t)constrain((int)lrintf( s->acc[2] * ACC_SCALE), -32767, 32767);
+        const int16_t ay = (int16_t)constrain((int)lrintf(-s->acc[0] * ACC_SCALE), -32767, 32767);
+        const int16_t az = (int16_t)constrain((int)lrintf( s->acc[1] * ACC_SCALE), -32767, 32767);
         virtualAccSet(virtualAccDev, ax, ay, az);
     }
 
     if (virtualGyroDev) {
-        const int16_t gx = (int16_t)constrain((int)(-s->gyro[2] * GYRO_SCALE * RAD2DEG), -32767, 32767);
-        const int16_t gy = (int16_t)constrain((int)( s->gyro[0] * GYRO_SCALE * RAD2DEG), -32767, 32767);
-        const int16_t gz = (int16_t)constrain((int)(-s->gyro[1] * GYRO_SCALE * RAD2DEG), -32767, 32767);
+        const int16_t gx = (int16_t)constrain((int)lrintf(-s->gyro[2] * GYRO_SCALE * RAD2DEG), -32767, 32767);
+        const int16_t gy = (int16_t)constrain((int)lrintf( s->gyro[0] * GYRO_SCALE * RAD2DEG), -32767, 32767);
+        const int16_t gz = (int16_t)constrain((int)lrintf(-s->gyro[1] * GYRO_SCALE * RAD2DEG), -32767, 32767);
         virtualGyroSet(virtualGyroDev, gx, gy, gz);
     }
 
+#if !defined(USE_IMU_CALC)
+    // Body-to-world NWU quaternion from SimITL quaternion [x, y, z, w].
     imuSetAttitudeQuat(
         s->rotation[3],
         -s->rotation[2],
-        -s->rotation[0],
-        s->rotation[1]);
+        s->rotation[0],
+        -s->rotation[1]);
+#endif
 
-    // GPS
+#ifdef USE_VIRTUAL_BARO
+    feedBarometer(s);
+#endif
+
 #ifdef USE_GPS
-    ENABLE_STATE(GPS_FIX);
-    gpsSol.numSat = 10;
-    gpsSol.llh.lat = s->gpsLat;
-    gpsSol.llh.lon = s->gpsLon;
-    gpsSol.llh.altCm = s->gpsAltCm;
-    gpsSol.groundSpeed = s->gpsGroundSpeed;
-    GPS_update |= GPS_MSP_UPDATE;
+    feedGps(s);
 #endif
 
     // Simulated ESC telemetry into virtual DShot driver
