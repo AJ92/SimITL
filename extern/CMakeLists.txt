@@ -22,7 +22,6 @@ set(BF_EXCLUDES
     # Unused upstream MCU modules without #ifdef guards (needed for WHOLE_ARCHIVE)
     common/stopwatch.c
     drivers/dma.c
-    fc/gps_lap_timer.c
     io/displayport_hott.c
     io/pidaudio.c
 )
@@ -82,6 +81,7 @@ target_include_directories(sitl PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/betaflight/src/main"
     "${CMAKE_CURRENT_SOURCE_DIR}/betaflight/src/platform/SIMULATOR"
     "${CMAKE_CURRENT_SOURCE_DIR}/betaflight/src/platform/SIMULATOR/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/betaflight/lib/main/google/olc"
     "${CMAKE_CURRENT_SOURCE_DIR}/bf_platform"
     "${CMAKE_CURRENT_SOURCE_DIR}/libwebsockets/include"
 )

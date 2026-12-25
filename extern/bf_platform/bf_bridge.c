@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "platform.h"
 
@@ -20,6 +21,7 @@
 #include "cli/settings.h"
 #include "common/maths.h"
 #include "common/printf_serial.h"
+#include "common/time.h"
 #include "config/feature.h"
 #include "drivers/accgyro/accgyro_virtual.h"
 #include "drivers/barometer/barometer_virtual.h"
@@ -140,6 +142,17 @@ static void applyPostInitTweaks(void)
     // Clear any battery-continue mAh offset after re-init
 #ifdef USE_BATTERY_CONTINUE
     setMAhDrawn(0);
+#endif
+
+    // Seed Betaflight RTC from host UTC clock if not yet set (e.g. for OSD clock & Blackbox dates)
+#ifdef USE_RTC_TIME
+    if (!rtcHasTime()) {
+        const time_t nowSec = time(NULL);
+        if (nowSec > 0) {
+            const rtcTime_t nowRtcMs = (rtcTime_t)nowSec * 1000;
+            rtcSet(&nowRtcMs);
+        }
+    }
 #endif
 
     // Clear CLI mode after re-init
