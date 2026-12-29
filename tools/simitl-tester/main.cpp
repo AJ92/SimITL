@@ -1,4 +1,5 @@
-#include <fmt/format.h>
+#include <cstdio>
+#include <cstring>
 #include <thread>
 #include <chrono>
 #include <array>
@@ -26,7 +27,7 @@ void printOsdToCli()
     return;
   }
 
-  fmt::print("\n");
+  std::putchar('\n');
   for (int l = 0; l < 16; l++)
   {
     for (int c = 0; c < 30; c++)
@@ -41,7 +42,7 @@ void printOsdToCli()
         std::cout << " ";
       }
     }
-    fmt::print("\n");
+    std::putchar('\n');
   }
 }
 
@@ -144,7 +145,7 @@ void updateThread()
 
     // 16.6 ms 60 fps
     std::this_thread::sleep_for(std::chrono::microseconds(16600));
-    fmt::print(".");
+    std::putchar('.');
 
     currentFrame++;
   }
@@ -153,7 +154,7 @@ void updateThread()
 
 
 int main() {
-  fmt::print("simitl-tester starting...\n");
+  std::printf("simitl-tester starting...\n");
 
   initStateDefaults(stateInit);
 

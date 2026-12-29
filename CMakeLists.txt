@@ -20,6 +20,12 @@ endif ()
 set(CMAKE_SIZEOF_VOID_P 8)  # Enforces 64-bit pointer size
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")  # -g -O0
 
+# Strict stdio format warnings for repo-owned targets (keeps third-party code noise-free).
+set(SIMITL_FORMAT_WARNING_FLAGS -Wformat=2 -Wformat-security -Wformat-signedness)
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  list(APPEND SIMITL_FORMAT_WARNING_FLAGS -Wformat-overflow=2 -Wformat-truncation=2)
+endif ()
+
 # sitl lib 
 #  used by the SimITL executable which contains the betaflight sitl target and extensions
 add_subdirectory(extern/)

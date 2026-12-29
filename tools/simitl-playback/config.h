@@ -18,10 +18,10 @@
  * \endcode
  */
 
+#include <cstdio>
 #include <string>
 #include <filesystem>
 #include <stdexcept>
-#include <fmt/format.h>
 
 #include "network/packets.h"
 #include "json.h"
@@ -211,52 +211,52 @@ struct QuadConfig {
                     + 4.0f * propeller.mass
                     + battery.mass;
 
-    fmt::print("-- Quad Config --\n");
-    fmt::print("Frame:\n");
-    fmt::print("  mass (dry):       {} kg\n", frame.mass);
-    fmt::print("  invInertia:       ({}, {}, {})\n",
-               frame.invInertia.x, frame.invInertia.y,
-               frame.invInertia.z);
-    fmt::print("  dragArea:         ({}, {}, {})\n",
-               frame.dragArea.x, frame.dragArea.y,
-               frame.dragArea.z);
-    fmt::print("  dragConstant:     {}\n", frame.dragConstant);
-    fmt::print("  gyroNoiseAmp:     {}\n", frame.gyroBaseNoiseAmp);
-    fmt::print("  gyroNoiseFreq:    {} Hz\n", frame.gyrobaseNoiseFreq);
-    fmt::print("  propWash:         min={}, max={}, aoa={}, factor={}\n",
-               frame.minPropWashSpeed, frame.maxPropWashSpeed,
-               frame.propWashAngleOfAttack,
-               frame.propWashFactor);
+    std::printf("-- Quad Config --\n");
+    std::printf("Frame:\n");
+    std::printf("  mass (dry):       %g kg\n", frame.mass);
+    std::printf("  invInertia:       (%g, %g, %g)\n",
+                frame.invInertia.x, frame.invInertia.y,
+                frame.invInertia.z);
+    std::printf("  dragArea:         (%g, %g, %g)\n",
+                frame.dragArea.x, frame.dragArea.y,
+                frame.dragArea.z);
+    std::printf("  dragConstant:     %g\n", frame.dragConstant);
+    std::printf("  gyroNoiseAmp:     %g\n", frame.gyroBaseNoiseAmp);
+    std::printf("  gyroNoiseFreq:    %g Hz\n", frame.gyrobaseNoiseFreq);
+    std::printf("  propWash:         min=%g, max=%g, aoa=%g, factor=%g\n",
+                frame.minPropWashSpeed, frame.maxPropWashSpeed,
+                frame.propWashAngleOfAttack,
+                frame.propWashFactor);
 
-    fmt::print("Motor:\n");
-    fmt::print("  kv:               {}\n", motor.kv);
-    fmt::print("  r:                {} ohm\n", motor.r);
-    fmt::print("  i0:               {} A\n", motor.i0);
-    fmt::print("  mass:             {} kg\n", motor.mass);
-    fmt::print("  imbalance:        ({}, {}, {})\n",
-               motor.imbalance.x, motor.imbalance.y,
-               motor.imbalance.z);
+    std::printf("Motor:\n");
+    std::printf("  kv:               %g\n", motor.kv);
+    std::printf("  r:                %g ohm\n", motor.r);
+    std::printf("  i0:               %g A\n", motor.i0);
+    std::printf("  mass:             %g kg\n", motor.mass);
+    std::printf("  imbalance:        (%g, %g, %g)\n",
+                motor.imbalance.x, motor.imbalance.y,
+                motor.imbalance.z);
 
-    fmt::print("Propeller:\n");
-    fmt::print("  blades:           {}\n", propeller.bladeCount);
-    fmt::print("  maxRpm:           {}\n", propeller.maxRpm);
-    fmt::print("  aFactor:          {}\n", propeller.aFactor);
-    fmt::print("  torqueFactor:     {}\n", propeller.torqueFactor);
-    fmt::print("  inertia:          {} kg*m^2\n", propeller.inertia);
-    fmt::print("  thrustFactor:     ({}, {}, {})\n",
-               propeller.thrustFactor.x,
-               propeller.thrustFactor.y,
-               propeller.thrustFactor.z);
-    fmt::print("  mass:             {} kg\n", propeller.mass);
+    std::printf("Propeller:\n");
+    std::printf("  blades:           %d\n", propeller.bladeCount);
+    std::printf("  maxRpm:           %g\n", propeller.maxRpm);
+    std::printf("  aFactor:          %g\n", propeller.aFactor);
+    std::printf("  torqueFactor:     %g\n", propeller.torqueFactor);
+    std::printf("  inertia:          %g kg*m^2\n", propeller.inertia);
+    std::printf("  thrustFactor:     (%g, %g, %g)\n",
+                propeller.thrustFactor.x,
+                propeller.thrustFactor.y,
+                propeller.thrustFactor.z);
+    std::printf("  mass:             %g kg\n", propeller.mass);
 
-    fmt::print("Battery:\n");
-    fmt::print("  cells:            {}S\n", battery.cellCount);
-    fmt::print("  batInternalR:     {} Ohm\n", battery.batInternalR);
-    fmt::print("  capacity:         {} mAh\n",
-               static_cast<int>(battery.capacityCharged));
-    fmt::print("  mass:             {} kg\n", battery.mass);
+    std::printf("Battery:\n");
+    std::printf("  cells:            %dS\n", battery.cellCount);
+    std::printf("  batInternalR:     %g Ohm\n", battery.batInternalR);
+    std::printf("  capacity:         %d mAh\n",
+                static_cast<int>(battery.capacityCharged));
+    std::printf("  mass:             %g kg\n", battery.mass);
 
-    fmt::print("Total AUW:         {} kg\n", totalMass);
+    std::printf("Total AUW:         %g kg\n", totalMass);
   }
 };
 

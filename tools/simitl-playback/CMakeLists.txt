@@ -23,6 +23,7 @@ set_target_properties(simitl-playback PROPERTIES
 )
 
 target_compile_features(simitl-playback PUBLIC cxx_std_17)
+target_compile_options(simitl-playback PRIVATE ${SIMITL_FORMAT_WARNING_FLAGS})
 
 if (UNIX)
   target_link_libraries(simitl-playback PUBLIC -lpthread -lrt)
@@ -34,7 +35,6 @@ if (WIN32)
 endif (WIN32)
 
 target_link_libraries(simitl-playback PUBLIC 
-  fmt-header-only 
   SimITL
   sitl
 )

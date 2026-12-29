@@ -1,6 +1,6 @@
-#include <fmt/format.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #include "bf.h"
@@ -35,7 +35,8 @@ namespace SimITL {
     }
 
     void setEepromFileName(const char* filename) {
-      fmt::print("BF::setEepromFileName {}\n", filename);
+      // Use stdio instead of fmt::print so a closed stdout pipe on Linux never throws across the C ABI boundary.
+      std::printf("BF::setEepromFileName %.512s\n", filename ? filename : "");
       bf_bridge_set_eeprom_filename(filename);
     }
 

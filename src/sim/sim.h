@@ -12,15 +12,15 @@
 #include "util/SimplexNoise.h"
 #include "util/SampleCurve.h"
 
+#include <atomic>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <optional>
 #include <tuple>
 #include <thread>
 #include <mutex>
 #include <queue>
-
-#include <fmt/format.h>
 
 #include <chrono>
 
@@ -73,8 +73,7 @@ namespace SimITL{
 
     uint64_t getMicrosPassed();
 
-    bool running = false;
-    bool wsThreadRunning = false;
+    std::atomic<bool> running{false};
 
     SimState mSimState{};
     Physics mPhysics{};

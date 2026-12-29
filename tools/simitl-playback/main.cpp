@@ -1,4 +1,4 @@
-#include <fmt/format.h>
+#include <cstdio>
 #include <thread>
 #include <chrono>
 #include <fstream>
@@ -80,7 +80,7 @@ void printOsdToCli()
     return;
   }
 
-  fmt::print("\n");
+  std::putchar('\n');
   for (int l = 0; l < 16; l++)
   {
     for (int c = 0; c < 30; c++)
@@ -95,7 +95,7 @@ void printOsdToCli()
         std::cout << " ";
       }
     }
-    fmt::print("\n");
+    std::putchar('\n');
   }
 }
 
@@ -124,16 +124,15 @@ void printQuadStateToCli()
   double pitchDeg = pitch * 180.0 / M_PI;
   double yawDeg   = yaw   * 180.0 / M_PI;
 
-  fmt::print("rc=[{:.1f},{:.1f},{:.1f},{:.1f},{:.1f},{:.1f},{:.1f},{:.1f}]\n"
-             "pos=({:.2f}, {:.2f}, {:.2f})\n"
-             "vel=({:.1f}, {:.1f}, {:.1f})\n"
-             "euler=(r:{:.1f} p:{:.1f} y:{:.1f})\n",
-             rcPrint[0], rcPrint[1], rcPrint[2], rcPrint[3],
-             rcPrint[4], rcPrint[5], rcPrint[6], rcPrint[7],
-             quadState.position.x, quadState.position.y, quadState.position.z,
-             quadState.linearVelocity.x, quadState.linearVelocity.y, quadState.linearVelocity.z,
-             rollDeg, pitchDeg, yawDeg
-          );
+  std::printf("rc=[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f]\n"
+              "pos=(%.2f, %.2f, %.2f)\n"
+              "vel=(%.1f, %.1f, %.1f)\n"
+              "euler=(r:%.1f p:%.1f y:%.1f)\n",
+              rcPrint[0], rcPrint[1], rcPrint[2], rcPrint[3],
+              rcPrint[4], rcPrint[5], rcPrint[6], rcPrint[7],
+              quadState.position.x, quadState.position.y, quadState.position.z,
+              quadState.linearVelocity.x, quadState.linearVelocity.y, quadState.linearVelocity.z,
+              rollDeg, pitchDeg, yawDeg);
 }
 
 void initInputRuntimeDefaults(StateInput& s)
@@ -288,7 +287,7 @@ static bool checkGhostEnd()
   if (ghostSampleIndex >= ghost.samples.size() - 1 &&
       playbackTime >= ghost.samples.back().time)
   {
-    fmt::print("reached end of ghost\n");
+    std::printf("reached end of ghost\n");
     running = false;
     return true;
   }
@@ -398,7 +397,7 @@ void ghostPlaybackThread()
     if (!noOsd){
       printOsdToCli();
       printQuadStateToCli();
-      fmt::print(".");
+      std::putchar('.');
     }
 
     if (!fastForward) {
@@ -431,7 +430,7 @@ void idleThread()
     if (!noOsd){
       printOsdToCli();
       printQuadStateToCli();
-      fmt::print(".");
+      std::putchar('.');
     }
 
     int deltaMicroseconds = static_cast<int>(0.016f * 1000 * 1000);
@@ -522,7 +521,7 @@ static bool checkBlackboxEnd()
   if (bbPlaybackFrameIndex >= bbPlaybackData.frames.size() - 1 &&
       playbackTime >= bbEndTime)
   {
-    fmt::print("reached end of blackbox playback\n");
+    std::printf("reached end of blackbox playback\n");
     running = false;
     return true;
   }
@@ -657,7 +656,7 @@ void blackboxPlaybackThread()
     if (!noOsd) {
       printOsdToCli();
       printQuadStateToCli();
-      fmt::print(".");
+      std::putchar('.');
     }
 
     if (!fastForward) {
@@ -808,7 +807,7 @@ void blackboxOpenLoopThread()
     if (!noOsd) {
       printOsdToCli();
       printQuadStateToCli();
-      fmt::print(".");
+      std::putchar('.');
     }
 
     if (!fastForward) {
@@ -850,10 +849,15 @@ void trimBlackboxFrames(BlackboxData& bb, float startSec, float lenSec)
     }
   }
 
-  fmt::print("Trimmed blackbox: skipped {} frames (range {:.3f}s to {:.3f}s, {} frames kept)\n",
-             bb.frames.size() - trimmed.size(),
-             effectiveStart, effectiveEnd,
-             trimmed.size());
+  const auto skipped = static_cast<unsigned long long>(bb.frames.size() - trimmed.size());
+  const auto kept = static_cast<unsigned long long>(trimmed.size());
+  if (lenSec > 0.0f) {
+    std::printf("Trimmed blackbox: skipped %llu frames (range %.3fs to %.3fs, %llu frames kept)\n",
+                skipped, effectiveStart, effectiveEnd, kept);
+  } else {
+    std::printf("Trimmed blackbox: skipped %llu frames (range %.3fs to end, %llu frames kept)\n",
+                skipped, effectiveStart, kept);
+  }
 
   bb.frames = std::move(trimmed);
 }
@@ -883,10 +887,15 @@ void trimGhostFrames(GhostData& ghost, float startSec, float lenSec)
     }
   }
 
-  fmt::print("Trimmed ghost: skipped {} frames (range {:.3f}s to {:.3f}s, {} frames kept)\n",
-             ghost.samples.size() - trimmed.size(),
-             effectiveStart, effectiveEnd,
-             trimmed.size());
+  const auto skipped = static_cast<unsigned long long>(ghost.samples.size() - trimmed.size());
+  const auto kept = static_cast<unsigned long long>(trimmed.size());
+  if (lenSec > 0.0f) {
+    std::printf("Trimmed ghost: skipped %llu frames (range %.3fs to %.3fs, %llu frames kept)\n",
+                skipped, effectiveStart, effectiveEnd, kept);
+  } else {
+    std::printf("Trimmed ghost: skipped %llu frames (range %.3fs to end, %llu frames kept)\n",
+                skipped, effectiveStart, kept);
+  }
 
   ghost.samples = std::move(trimmed);
 }
@@ -908,30 +917,32 @@ int main(int argc, char* argv[])
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "-h" || a == "--help") {
-      fmt::print("simitl-playback - quadcopter simulation playback tool\n");
-      fmt::print("\n");
-      fmt::print("Usage:\n");
-      fmt::print("  simitl-playback [mode] [options] [file]\n");
-      fmt::print("\n");
-      fmt::print("Modes:\n");
-      fmt::print("  i, idle               Run simulation idle (no input playback, default)\n");
-      fmt::print("  g, ghost <path>       Playback a ghost.json recording\n");
-      fmt::print("  bb, blackbox <path>   Playback a blackbox CSV recording\n");
-      fmt::print("  olbb, openloop-blackbox <path>   Playback blackbox CSV in open-loop (bypass PID)\n");
-      fmt::print("\n");
-      fmt::print("Options:\n");
-      fmt::print("  -h, --help            Show this help message and exit\n");
-      fmt::print("  --config <path>       Quad config JSON path (default: ../config/quad/vtx-slayer-one-4.json)\n");
-      fmt::print("  --start <sec>         Skip first N seconds of recording\n");
-      fmt::print("  --len <sec>           Only play N seconds total from the effective start\n");
-      fmt::print("  -ff                   Fast-forward (no sleep between sim steps)\n");
-      fmt::print("  -ns, --no-startup-sleep  Skip 3-second startup pause\n");
-      fmt::print("  -no, --no-osd            Skip OSD output to CLI\n");
-      fmt::print("\n");
-      fmt::print("Examples:\n");
-      fmt::print("  simitl-playback g ghost.json --start 3 --len 3\n");
-      fmt::print("  simitl-playback bb flight.bbl.csv -ff\n");
-      fmt::print("  simitl-playback olbb flight.bbl.csv -ff\n");
+      std::fputs(
+          "simitl-playback - quadcopter simulation playback tool\n"
+          "\n"
+          "Usage:\n"
+          "  simitl-playback [mode] [options] [file]\n"
+          "\n"
+          "Modes:\n"
+          "  i, idle               Run simulation idle (no input playback, default)\n"
+          "  g, ghost <path>       Playback a ghost.json recording\n"
+          "  bb, blackbox <path>   Playback a blackbox CSV recording\n"
+          "  olbb, openloop-blackbox <path>   Playback blackbox CSV in open-loop (bypass PID)\n"
+          "\n"
+          "Options:\n"
+          "  -h, --help            Show this help message and exit\n"
+          "  --config <path>       Quad config JSON path (default: ../config/quad/vtx-slayer-one-4.json)\n"
+          "  --start <sec>         Skip first N seconds of recording\n"
+          "  --len <sec>           Only play N seconds total from the effective start\n"
+          "  -ff                   Fast-forward (no sleep between sim steps)\n"
+          "  -ns, --no-startup-sleep  Skip 3-second startup pause\n"
+          "  -no, --no-osd            Skip OSD output to CLI\n"
+          "\n"
+          "Examples:\n"
+          "  simitl-playback g ghost.json --start 3 --len 3\n"
+          "  simitl-playback bb flight.bbl.csv -ff\n"
+          "  simitl-playback olbb flight.bbl.csv -ff\n",
+          stdout);
       return 0;
     }
   }
@@ -973,7 +984,7 @@ int main(int argc, char* argv[])
       std::string pos = parseArgs(2);
       bbPlaybackPath = pos;
       if (bbPlaybackPath.empty()) {
-        fmt::print("Error: blackbox playback mode requires a CSV file path\n");
+        std::printf("Error: blackbox playback mode requires a CSV file path\n");
         return 1;
       }
     }
@@ -982,7 +993,7 @@ int main(int argc, char* argv[])
       std::string pos = parseArgs(2);
       bbPlaybackPath = pos;
       if (bbPlaybackPath.empty()) {
-        fmt::print("Error: open-loop blackbox mode requires a CSV file path\n");
+        std::printf("Error: open-loop blackbox mode requires a CSV file path\n");
         return 1;
       }
     }
@@ -994,41 +1005,43 @@ int main(int argc, char* argv[])
       // Unknown argument -- treat as idle (default), but parse flags from all args
       mode = "i";
       parseArgs(1);
-      fmt::print("Warning: unknown argument '{}', defaulting to idle mode\n", arg1);
+      std::printf("Warning: unknown argument '%s', defaulting to idle mode\n", arg1.c_str());
     }
   }
 
   // ---- Playback modes (idle / ghost / blackbox / open-loop blackbox) ----
-  fmt::print("simitl-playback: mode={}\n", mode);
+  std::printf("simitl-playback: mode=%s\n", mode.c_str());
 
   // Load data source for the selected mode
   if (mode == "g") {
     try {
       ghost = readGhostFile(ghostPath);
-      fmt::print("Loaded ghost recording: trackId={}, quadId={}, {} frames\n",
-                 ghost.trackId, ghost.quadId, ghost.samples.size());
+      std::printf("Loaded ghost recording: trackId=%d, quadId=%d, %llu frames\n",
+                  ghost.trackId, ghost.quadId,
+                  static_cast<unsigned long long>(ghost.samples.size()));
 
       if (startSec > 0.0f || lenSec > 0.0f) {
         trimGhostFrames(ghost, startSec, lenSec);
       }
     } catch (const std::exception& e) {
-      fmt::print("Warning: failed to load ghost file '{}': {}\n",
-                 ghostPath, e.what());
+      std::printf("Warning: failed to load ghost file '%s': %s\n",
+                  ghostPath.c_str(), e.what());
       return 0;
     }
   }
   else if (mode == "bb" || mode == "olbb") {
     try {
       bbPlaybackData = readBlackboxFile(bbPlaybackPath);
-      fmt::print("Loaded blackbox: {} frames, {} Hz log rate\n",
-                 bbPlaybackData.frames.size(), bbPlaybackData.header.logRateHz);
+      std::printf("Loaded blackbox: %llu frames, %g Hz log rate\n",
+                  static_cast<unsigned long long>(bbPlaybackData.frames.size()),
+                  bbPlaybackData.header.logRateHz);
 
       if (startSec > 0.0f || lenSec > 0.0f) {
         trimBlackboxFrames(bbPlaybackData, startSec, lenSec);
       }
     } catch (const std::exception& e) {
-      fmt::print("Warning: failed to load blackbox file '{}': {}\n",
-                 bbPlaybackPath, e.what());
+      std::printf("Warning: failed to load blackbox file '%s': %s\n",
+                  bbPlaybackPath.c_str(), e.what());
       return 1;
     }
   }
@@ -1038,10 +1051,10 @@ int main(int argc, char* argv[])
   try {
     quadCfg = loadQuadConfig(quadConfigPath);
     quadCfg.applyTo(stateInit);
-    fmt::print("Loaded quad config: {}\n", quadConfigPath);
+    std::printf("Loaded quad config: %s\n", quadConfigPath.c_str());
   } catch (const std::exception& e) {
-    fmt::print("Warning: failed to load quad config '{}': {}\n",
-               quadConfigPath, e.what());
+    std::printf("Warning: failed to load quad config '%s': %s\n",
+                quadConfigPath.c_str(), e.what());
     return 1;
   }
 
@@ -1058,36 +1071,38 @@ int main(int argc, char* argv[])
   // ==================================================================
   // Startup summary
   // ==================================================================
-  fmt::print("\n===== STARTUP SUMMARY =====\n");
-  fmt::print("Mode:              {}\n", mode);
-  fmt::print("Config path:       {}\n", quadConfigPath);
+  std::printf("\n===== STARTUP SUMMARY =====\n");
+  std::printf("Mode:              %s\n", mode.c_str());
+  std::printf("Config path:       %s\n", quadConfigPath.c_str());
 
   if (mode == "g") {
-    fmt::print("Ghost path:        {}\n", ghostPath);
-    fmt::print("Ghost frames:      {} (trackId={}, quadId={})\n",
-               ghost.samples.size(), ghost.trackId, ghost.quadId);
+    std::printf("Ghost path:        %s\n", ghostPath.c_str());
+    std::printf("Ghost frames:      %llu (trackId=%d, quadId=%d)\n",
+                static_cast<unsigned long long>(ghost.samples.size()),
+                ghost.trackId, ghost.quadId);
   } else if (mode == "bb" || mode == "olbb") {
-    fmt::print("Blackbox path:     {}\n", bbPlaybackPath);
-    fmt::print("Blackbox frames:   {} ({} Hz log rate)\n",
-               bbPlaybackData.frames.size(), bbPlaybackData.header.logRateHz);
+    std::printf("Blackbox path:     %s\n", bbPlaybackPath.c_str());
+    std::printf("Blackbox frames:   %llu (%g Hz log rate)\n",
+                static_cast<unsigned long long>(bbPlaybackData.frames.size()),
+                bbPlaybackData.header.logRateHz);
     if (mode == "olbb") {
-      fmt::print("Open-loop:         yes (PID bypassed)\n");
+      std::printf("Open-loop:         yes (PID bypassed)\n");
     }
   }
 
   if (startSec > 0.0f || lenSec > 0.0f) {
-    fmt::print("Trim:              start={}s, len={}s\n", startSec, lenSec);
+    std::printf("Trim:              start=%gs, len=%gs\n", startSec, lenSec);
   }
-  fmt::print("Fast-forward:      {}\n", fastForward ? "yes" : "no");
-  fmt::print("Startup pause:     {} (override with -ns)\n",
-             noStartupSleep ? "skipped" : "3 seconds");
+  std::printf("Fast-forward:      %s\n", fastForward ? "yes" : "no");
+  std::printf("Startup pause:     %s (override with -ns)\n",
+              noStartupSleep ? "skipped" : "3 seconds");
 
   quadCfg.print();
 
-  fmt::print("=============================\n\n");
+  std::printf("=============================\n\n");
 
   if (!noStartupSleep) {
-    fmt::print("Starting in 3 seconds...\n");
+    std::printf("Starting in 3 seconds...\n");
     std::this_thread::sleep_for(std::chrono::seconds(3));
   }
 

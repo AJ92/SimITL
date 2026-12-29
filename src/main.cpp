@@ -1,8 +1,5 @@
 #include "sim/sim.h"
 #include "network/packets.h"
-#include <fmt/format.h>
-#include <stdlib.h>
-#include <stdio.h>
 
 SimITL::Sim* sim = nullptr;
 

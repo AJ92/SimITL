@@ -1,7 +1,5 @@
 # External dependencies
 
-add_subdirectory(fmt EXCLUDE_FROM_ALL)
-
 set(LWS_WITH_MINIMAL_EXAMPLES OFF CACHE BOOL "disable minimal examples" FORCE)
 set(LWS_WITHOUT_TESTAPPS ON CACHE BOOL "Don't build the libwebsocket-test-apps" FORCE)
 set(LWS_WITHOUT_TEST_SERVER ON CACHE BOOL "Don't build the test server" FORCE)
@@ -57,6 +55,8 @@ add_library(
 )
 
 target_compile_features(sitl PRIVATE c_std_11)
+# Avoid libm errno overhead on sqrtf/math calls in the 8 kHz loop while keeping strict IEEE-754 behavior.
+target_compile_options(sitl PRIVATE -fno-math-errno)
 
 target_compile_definitions(sitl PRIVATE
     SITL
@@ -94,5 +94,4 @@ target_include_directories(sitl PUBLIC
 set_property(TARGET sitl PROPERTY POSITION_INDEPENDENT_CODE ON)
 set_property(TARGET websockets PROPERTY POSITION_INDEPENDENT_CODE ON)
 
-target_link_libraries(sitl PUBLIC fmt-header-only)
 target_link_libraries(sitl PRIVATE websockets)

@@ -2,7 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
-#include <stdio.h>
+#include <cstdio>
 
 namespace SimITL{
 
@@ -21,29 +21,29 @@ namespace SimITL{
   }
 
   Sim::~Sim() {
-    running = false;          // signal the wsThread to exit                             
-    //if(wsThread.joinable()) {                                                            
-    //  wsThread.join();      // wait for it                                             
-    //} 
+    running = false;
+    // Detach instead of destroying a joinable std::thread, which calls std::terminate() (SIGABRT) on process exit.
+    if (wsThread.joinable()) {
+      wsThread.detach();
+    }
   }
 
   std::chrono::system_clock::time_point start;
 
   void wsUpdateThread(Sim * sim){
-    sim->wsThreadRunning = true;
     while (sim->running) {
       BF::updateSerial();
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    sim->wsThreadRunning = false;
-    fmt::print("wsThread end!!\n");
+    // Use stdio instead of fmt::print because fmt::vprint throws std::system_error when stdout is closed on Linux.
+    std::printf("wsThread end!!\n");
   }
 
   void Sim::init(const StateInit& stateInit) {
     running = true;
 
-    if(!wsThreadRunning){
-      fmt::print("Starting ws update thread\n");
+    if (!wsThread.joinable()) {
+      std::printf("Starting ws update thread\n");
       wsThread = std::thread(wsUpdateThread, this);
     }
 
@@ -52,7 +52,7 @@ namespace SimITL{
     //reset rc data to valid data...
     BF::resetRcData();
 
-    fmt::print("Initializing betaflight\n");
+    std::printf("Initializing betaflight\n");
     BF::setEepromFileName((const char *)stateInit.eepromName);
     BF::init();
 

@@ -1,8 +1,9 @@
 #include "physics.h"
-#include <fmt/format.h>
 #include "util/SimplexNoise.h"
 #include "bf.h"
 #include <cassert>
+#include <cstdio>
+#include <cstring>
 
 namespace SimITL{
   #ifndef M_PI
@@ -50,7 +51,7 @@ namespace SimITL{
   bool Physics::checkSimState(){
     if(mSimState == nullptr){
       if(s_update_err_cnt % 2000 == 0){
-        fmt::print("Physics::update failed, no SimState set.\n");
+        std::printf("Physics::update failed, no SimState set.\n");
       }
       s_update_err_cnt++;
       return false;

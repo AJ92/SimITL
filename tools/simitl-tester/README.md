@@ -22,7 +22,6 @@ Because the SimITL shared library listens for a Betaflight Configurator connecti
 |---|---|
 | `SimITL` | The core sim-in-the-loop shared library (built as part of the main project) |
 | `sitl` | Betaflight SITL target static library |
-| `fmt-header-only` | Formatted console output ([fmtlib](https://github.com/fmtlib/fmt)) |
 | pthreads / Win32 | Threading for the update loop |
 
 ---

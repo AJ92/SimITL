@@ -84,7 +84,9 @@ void simitlSetEepromFileName(const char *filename)
     if (!filename || filename[0] == '\0') {
         snprintf(eepromFilenameBuf, sizeof(eepromFilenameBuf), "eeprom.bin");
     } else {
-        snprintf(eepromFilenameBuf, sizeof(eepromFilenameBuf), "%s", filename);
+        // Bound the source read to the buffer capacity in case the caller omits a NUL byte.
+        snprintf(eepromFilenameBuf, sizeof(eepromFilenameBuf), "%.*s",
+                 (int)(sizeof(eepromFilenameBuf) - 1), filename);
     }
     simitlEepromFilename = eepromFilenameBuf;
 }

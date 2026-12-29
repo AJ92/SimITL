@@ -21,6 +21,7 @@ set_target_properties(simitl-tester PROPERTIES
 )
 
 target_compile_features(simitl-tester PUBLIC cxx_std_17)
+target_compile_options(simitl-tester PRIVATE ${SIMITL_FORMAT_WARNING_FLAGS})
 
 if (UNIX)
   target_link_libraries(simitl-tester PUBLIC -lpthread -lrt)
@@ -32,7 +33,6 @@ if (WIN32)
 endif (WIN32)
 
 target_link_libraries(simitl-tester PUBLIC 
-  fmt-header-only 
   SimITL
   sitl
 )

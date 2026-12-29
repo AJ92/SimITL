@@ -17,6 +17,7 @@ set_target_properties(simitl-replicator PROPERTIES
 )
 
 target_compile_features(simitl-replicator PUBLIC cxx_std_17)
+target_compile_options(simitl-replicator PRIVATE ${SIMITL_FORMAT_WARNING_FLAGS})
 
 if (UNIX)
   target_link_libraries(simitl-replicator PUBLIC -lpthread -lrt)
@@ -27,7 +28,6 @@ if (WIN32)
 endif ()
 
 target_link_libraries(simitl-replicator PUBLIC
-  fmt-header-only
   SimITL
   sitl
 )

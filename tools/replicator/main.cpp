@@ -2,12 +2,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
-
-#include <fmt/format.h>
 
 #include "config.h"
 #include "sim/physics.h"
@@ -122,8 +120,17 @@ std::vector<TracePoint> loadTraceCsv(const std::string& path) {
   return rows;
 }
 
+using CsvFile = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+
+CsvFile openOutputCsv(const std::string& path, const char* header) {
+  CsvFile out(std::fopen(path.c_str(), "w"), &std::fclose);
+  if (!out) throw std::runtime_error("Cannot open output CSV: " + path);
+  std::fputs(header, out.get());
+  return out;
+}
+
 void printUsage() {
-  fmt::print(
+  std::fputs(
       "Usage: simitl-replicator --config <quad.json> --out <out.csv> [options]\n"
       "Options:\n"
       "  --config <path>       Path to Pr0Drone quad config JSON (required)\n"
@@ -139,7 +146,8 @@ void printUsage() {
       "  --single-motor        Drive motor 0 only (default drives all 4 motors like Dyno.cs)\n"
       "  --no-variance         Ignore frame motorVariance (use nominal motorKV)\n"
       "  --closed-loop         Use closed-loop ESC delay/LPF (openLoop=0) instead of openLoop=1\n"
-      "  -h, --help            Show this help\n");
+      "  -h, --help            Show this help\n",
+      stdout);
 }
 
 } // namespace
@@ -191,7 +199,7 @@ int main(int argc, char** argv) {
     } else if (arg == "--closed-loop") {
       closedLoop = true;
     } else {
-      fmt::print(stderr, "Unknown argument: {}\n", arg);
+      std::fprintf(stderr, "Unknown argument: %s\n", arg.c_str());
       printUsage();
       return 1;
     }
@@ -234,9 +242,7 @@ int main(int argc, char** argv) {
       constexpr int recordSteps = 256; // 128 ms
       constexpr float kRad2Deg = 180.0f / static_cast<float>(kPi);
 
-      std::ofstream out(outPath);
-      if (!out) throw std::runtime_error("Cannot open output CSV: " + outPath);
-      out << "Bin,Throttle,RPM,GyroX,GyroY,GyroZ\n";
+      CsvFile out = openOutputCsv(outPath, "Bin,Throttle,RPM,GyroX,GyroY,GyroZ\n");
 
       for (int b = 0; b < nBins; b++) {
         const float u = static_cast<float>(b) * 0.05f;
@@ -262,15 +268,16 @@ int main(int argc, char** argv) {
                                           simState.motorsState[1].rpm +
                                           simState.motorsState[2].rpm +
                                           simState.motorsState[3].rpm);
-            out << fmt::format("{},{:.4f},{:.1f},{:.4f},{:.4f},{:.4f}\n",
-                               b, u, avgRpm,
-                               simState.gyro[0] * kRad2Deg,
-                               simState.gyro[1] * kRad2Deg,
-                               simState.gyro[2] * kRad2Deg);
+            // Stream directly to FILE* so extreme float values never truncate a fixed stack buffer.
+            std::fprintf(out.get(), "%d,%.4f,%.1f,%.4f,%.4f,%.4f\n",
+                         b, u, avgRpm,
+                         simState.gyro[0] * kRad2Deg,
+                         simState.gyro[1] * kRad2Deg,
+                         simState.gyro[2] * kRad2Deg);
           }
         }
       }
-      fmt::print("simitl-replicator: wrote {} noise-sweep samples to {}\n", nBins * recordSteps, outPath);
+      std::printf("simitl-replicator: wrote %d noise-sweep samples to %s\n", nBins * recordSteps, outPath.c_str());
       return 0;
     }
 
@@ -284,9 +291,8 @@ int main(int argc, char** argv) {
       const float cP = std::cos(pitchRad);
       const float sP = std::sin(pitchRad);
 
-      std::ofstream out(outPath);
-      if (!out) throw std::runtime_error("Cannot open output CSV: " + outPath);
-      out << "Time,Throttle,SoC,VbatOCV,VbatSag,VcellSag,CurrentA,TempC,RPM,ThrustN,BurnedOut\n";
+      CsvFile out = openOutputCsv(
+          outPath, "Time,Throttle,SoC,VbatOCV,VbatSag,VcellSag,CurrentA,TempC,RPM,ThrustN,BurnedOut\n");
 
       bool burnoutSeen = false;
       double burnoutTime = -1.0;
@@ -346,8 +352,8 @@ int main(int argc, char** argv) {
         const bool lastStep = (step == maxSteps) || voltageDone || burnoutDone;
 
         if ((step % sampleStride == 0) || justBurned || lastStep) {
-          out << fmt::format("{:.3f},{:.4f},{:.2f},{:.4f},{:.4f},{:.4f},{:.2f},{:.2f},{:.1f},{:.3f},{}\n",
-                             t, u, soc, vOcv, vSag, vCell, currA, avgTemp, avgRpm, totThrust, burned ? 1 : 0);
+          std::fprintf(out.get(), "%.3f,%.4f,%.2f,%.4f,%.4f,%.4f,%.2f,%.2f,%.1f,%.3f,%d\n",
+                       t, u, soc, vOcv, vSag, vCell, currA, avgTemp, avgRpm, totThrust, burned ? 1 : 0);
           rowsWritten++;
         }
 
@@ -355,7 +361,8 @@ int main(int argc, char** argv) {
           break;
         }
       }
-      fmt::print("simitl-replicator: wrote {} discharge rows to {}\n", rowsWritten, outPath);
+      std::printf("simitl-replicator: wrote %llu discharge rows to %s\n",
+                  static_cast<unsigned long long>(rowsWritten), outPath.c_str());
       return 0;
     }
 
@@ -376,9 +383,8 @@ int main(int argc, char** argv) {
       }
     }
 
-    std::ofstream out(outPath);
-    if (!out) throw std::runtime_error("Cannot open output CSV: " + outPath);
-    out << "Time,Throttle,RPM,MotorTorque,PropTorque,NetTorque,Thrust,Current,Temp,BatteryV\n";
+    CsvFile out = openOutputCsv(
+        outPath, "Time,Throttle,RPM,MotorTorque,PropTorque,NetTorque,Thrust,Current,Temp,BatteryV\n");
 
     for (size_t i = 0; i < trace.size(); i++) {
       double dt = (i == 0) ? 0.001 : (trace[i].timeS - trace[i - 1].timeS);
@@ -402,16 +408,17 @@ int main(int argc, char** argv) {
 
       const auto& o = simState.stateOutput;
       float vOut = trace[i].hasVbat ? trace[i].vbat : simState.batteryState.batVoltageSag;
-      out << fmt::format("{:.6f},{:.6f},{:.3f},{:.6f},{:.6f},{:.6f},{:.6f},{:.6f},{:.3f},{:.4f}\n",
-                         trace[i].timeS, u, o.motorRpm[0], o.motorTorque[0],
-                         o.propellerTorque[0], o.netTorque[0], o.thrust[0],
-                         o.motorCurrent[0], o.motorT[0], vOut);
+      std::fprintf(out.get(), "%.6f,%.6f,%.3f,%.6f,%.6f,%.6f,%.6f,%.6f,%.3f,%.4f\n",
+                   trace[i].timeS, u, o.motorRpm[0], o.motorTorque[0],
+                   o.propellerTorque[0], o.netTorque[0], o.thrust[0],
+                   o.motorCurrent[0], o.motorT[0], vOut);
     }
 
-    fmt::print("simitl-replicator: wrote {} rows to {}\n", trace.size(), outPath);
+    std::printf("simitl-replicator: wrote %llu rows to %s\n",
+                static_cast<unsigned long long>(trace.size()), outPath.c_str());
     return 0;
   } catch (const std::exception& e) {
-    fmt::print(stderr, "simitl-replicator error: {}\n", e.what());
+    std::fprintf(stderr, "simitl-replicator error: %s\n", e.what());
     return 1;
   }
 }
